@@ -7,7 +7,7 @@ import { DownIcon, UpIcon } from "@/components/icons";
 import { PlaceMap, type MapPin } from "@/components/place-map";
 import { PlacePicker } from "@/components/place-picker";
 import { VoteControl } from "@/components/social-buttons";
-import { usePlacePhoto } from "@/components/use-place-photo";
+import { usePlaceExtras } from "@/components/use-place-photo";
 import { placeMeta } from "@/lib/format";
 import type { Entry } from "@/lib/types";
 
@@ -62,6 +62,7 @@ export function ListBody({
           lat: e.place.lat!,
           lng: e.place.lng!,
           googlePlaceId: e.place.google_place_id,
+          priceLevel: e.place.price_level,
           dim: e.is_flagged,
         })),
     [items, rankOf, showFlagged],
@@ -205,7 +206,7 @@ function EntryRow({
   onHover: (h: boolean) => void;
   edit?: { canMove: boolean; first: boolean; last: boolean; onMove: (d: -1 | 1) => void; onRemove: () => void };
 }) {
-  const photo = usePlacePhoto(e.place.google_place_id);
+  const { photo, rating, ratingCount } = usePlaceExtras(e.place.google_place_id);
   return (
     <li
       id={`entry-${e.id}`}
@@ -237,7 +238,16 @@ function EntryRow({
             e.place.name
           )}
         </div>
-        <div className="text-[13px] text-muted mb-1.5">{placeMeta(e.place) || e.place.address}</div>
+        <div className="text-[13px] text-muted mb-1.5">
+          {rating != null && (
+            <span className="text-ink-2" title="Google rating">
+              <span className="text-[#E7A008]">★</span> {rating.toFixed(1)}
+              {ratingCount != null && <span className="text-muted"> ({ratingCount.toLocaleString()})</span>}
+              {" · "}
+            </span>
+          )}
+          {placeMeta(e.place) || e.place.address}
+        </div>
         {edit ? (
           <NoteField entryId={e.id} initial={e.note ?? ""} inline />
         ) : (

@@ -157,24 +157,29 @@ export async function searchText(
 }
 
 export type PlacePhoto = { uri: string; author: string | null; authorUri: string | null };
+export type PlaceExtras = { photo: PlacePhoto | null; rating: number | null; ratingCount: number | null };
 
 /**
- * First Google photo for a place, as a short-lived photoUri plus the author
- * attribution Google requires us to show. Photo names expire, so they are
- * never stored; callers may only cache the result briefly.
+ * Live extras for a place: first Google photo (short-lived photoUri plus the
+ * author attribution Google requires us to show) and the Google rating.
+ * Photo names expire and ratings are Google content, so neither is stored;
+ * callers may only cache the result briefly.
  */
-export async function placePhoto(googlePlaceId: string, maxWidthPx = 400): Promise<PlacePhoto | null> {
-  const place = await call<{ photos?: { name: string; authorAttributions?: { displayName?: string; uri?: string }[] }[] }>(
-    `/places/${encodeURIComponent(googlePlaceId)}`,
-    { method: "GET", fieldMask: "photos" },
-  );
+export async function placeExtras(googlePlaceId: string, maxWidthPx = 400): Promise<PlaceExtras> {
+  const place = await call<{
+    rating?: number;
+    userRatingCount?: number;
+    photos?: { name: string; authorAttributions?: { displayName?: string; uri?: string }[] }[];
+  }>(`/places/${encodeURIComponent(googlePlaceId)}`, { method: "GET", fieldMask: "photos,rating,userRatingCount" });
+  const extras: PlaceExtras = { photo: null, rating: place.rating ?? null, ratingCount: place.userRatingCount ?? null };
   const photo = place.photos?.[0];
-  if (!photo) return null;
+  if (!photo) return extras;
   const media = await call<{ photoUri?: string }>(
     `/${photo.name}/media?maxWidthPx=${maxWidthPx}&skipHttpRedirect=true`,
     { method: "GET" },
   );
-  if (!media.photoUri) return null;
+  if (!media.photoUri) return extras;
   const a = photo.authorAttributions?.[0];
-  return { uri: media.photoUri, author: a?.displayName ?? null, authorUri: a?.uri ?? null };
+  extras.photo = { uri: media.photoUri, author: a?.displayName ?? null, authorUri: a?.uri ?? null };
+  return extras;
 }

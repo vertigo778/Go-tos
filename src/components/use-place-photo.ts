@@ -3,32 +3,39 @@
 import { useEffect, useState } from "react";
 
 export type PhotoInfo = { uri: string; author: string | null; authorUri: string | null };
+export type PlaceExtras = { photo: PhotoInfo | null; rating: number | null; ratingCount: number | null };
+
+const EMPTY: PlaceExtras = { photo: null, rating: null, ratingCount: null };
 
 // One request per place per page view, shared by the list row and the map pin.
-const cache = new Map<string, Promise<PhotoInfo | null>>();
+const cache = new Map<string, Promise<PlaceExtras>>();
 
-function load(pid: string): Promise<PhotoInfo | null> {
+function load(pid: string): Promise<PlaceExtras> {
   let p = cache.get(pid);
   if (!p) {
     p = fetch(`/api/places/photo?pid=${encodeURIComponent(pid)}`)
-      .then((r) => (r.ok ? r.json() : { photo: null }))
-      .then((j: { photo: PhotoInfo | null }) => j.photo)
-      .catch(() => null);
+      .then((r) => (r.ok ? r.json() : EMPTY))
+      .then((j: Partial<PlaceExtras>) => ({ photo: j.photo ?? null, rating: j.rating ?? null, ratingCount: j.ratingCount ?? null }))
+      .catch(() => EMPTY);
     cache.set(pid, p);
   }
   return p;
 }
 
-/** Google photo for a place, or null while loading / when there is none. */
-export function usePlacePhoto(googlePlaceId: string | null | undefined): PhotoInfo | null {
-  const [state, setState] = useState<{ pid: string; photo: PhotoInfo | null } | null>(null);
+/** Live Google photo and rating for a place (empty while loading or when there is none). */
+export function usePlaceExtras(googlePlaceId: string | null | undefined): PlaceExtras {
+  const [state, setState] = useState<{ pid: string; extras: PlaceExtras } | null>(null);
   useEffect(() => {
     if (!googlePlaceId) return;
     let live = true;
-    load(googlePlaceId).then((photo) => live && setState({ pid: googlePlaceId, photo }));
+    load(googlePlaceId).then((extras) => live && setState({ pid: googlePlaceId, extras }));
     return () => {
       live = false;
     };
   }, [googlePlaceId]);
-  return state && state.pid === googlePlaceId ? state.photo : null;
+  return state && state.pid === googlePlaceId ? state.extras : EMPTY;
+}
+
+export function usePlacePhoto(googlePlaceId: string | null | undefined): PhotoInfo | null {
+  return usePlaceExtras(googlePlaceId).photo;
 }

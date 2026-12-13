@@ -3,7 +3,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { APIProvider, AdvancedMarker, Map, useMap } from "@vis.gl/react-google-maps";
 import { MAPS_BROWSER_KEY, MAPS_MAP_ID } from "@/lib/env";
-import { usePlacePhoto } from "@/components/use-place-photo";
+import { usePlaceExtras } from "@/components/use-place-photo";
+import { priceLabel } from "@/lib/format";
 
 export type MapPin = {
   id: string;
@@ -12,6 +13,7 @@ export type MapPin = {
   lat: number;
   lng: number;
   googlePlaceId?: string | null;
+  priceLevel?: number | null;
   dim?: boolean;
 };
 
@@ -94,7 +96,8 @@ function subscribePointer(cb: () => void) {
 
 /** Photo + name pill with a pointer, like a Google Maps place label. */
 export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: boolean }) {
-  const photo = usePlacePhoto(pin.googlePlaceId);
+  const { photo, rating } = usePlaceExtras(pin.googlePlaceId);
+  const price = priceLabel(pin.priceLevel ?? null);
   const ring = on ? "#C2410C" : hot ? "#16181D" : "#FFFFFF";
   return (
     <span
@@ -124,7 +127,20 @@ export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: bool
             </span>
           )}
         </span>
-        <span className="text-[13px] font-semibold text-[#16181D] whitespace-nowrap max-w-[160px] truncate">{pin.name}</span>
+        <span className="flex flex-col items-start text-left leading-tight min-w-0">
+          <span className="text-[13px] font-semibold text-[#16181D] whitespace-nowrap max-w-[160px] truncate">{pin.name}</span>
+          {(rating != null || price) && (
+            <span className="text-[11px] text-[#5B5F66] whitespace-nowrap">
+              {rating != null && (
+                <>
+                  <span className="text-[#E7A008]">★</span> {rating.toFixed(1)}
+                </>
+              )}
+              {rating != null && price && " · "}
+              {price}
+            </span>
+          )}
+        </span>
       </span>
       <span
         aria-hidden
