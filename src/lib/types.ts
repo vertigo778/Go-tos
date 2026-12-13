@@ -1,0 +1,91 @@
+export type City = {
+  id: string;
+  slug: string;
+  name: string;
+  region: string | null;
+  country: string;
+  tagline: string | null;
+  radius_m: number;
+  is_launched: boolean;
+  lat: number;
+  lng: number;
+};
+
+export type Profile = {
+  id: string;
+  username: string;
+  display_name: string;
+  bio: string | null;
+  avatar_url: string | null;
+  home_city_id: string | null;
+};
+
+export type Place = {
+  id: string;
+  source: "google" | "overture" | "manual";
+  google_place_id: string | null;
+  name: string;
+  address: string | null;
+  neighborhood: string | null;
+  primary_type: string | null;
+  price_level: number | null;
+  maps_uri: string | null;
+  lat: number | null;
+  lng: number | null;
+};
+
+export type ListRow = {
+  id: string;
+  slug: string;
+  owner_id: string;
+  city_id: string;
+  title: string;
+  description: string | null;
+  tags: string[];
+  is_public: boolean;
+  is_anchor: boolean;
+  copied_from: string | null;
+  upvotes: number;
+  downvotes: number;
+  score: number;
+  entry_count: number;
+  comment_count: number;
+  save_count: number;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ListCard = ListRow & {
+  owner: Pick<Profile, "username" | "display_name" | "avatar_url">;
+  city: Pick<City, "slug" | "name">;
+  preview: string[];
+};
+
+export type Entry = {
+  id: string;
+  list_id: string;
+  position: number;
+  note: string | null;
+  upvotes: number;
+  downvotes: number;
+  score: number;
+  is_flagged: boolean;
+  place: Place;
+};
+
+export type Comment = {
+  id: string;
+  body: string;
+  created_at: string;
+  author: Pick<Profile, "id" | "username" | "display_name" | "avatar_url">;
+};
+
+/** A place suggestion from the picker, before it is stored. */
+export type PlaceSuggestion = {
+  /** Google place id (source google) or our own place id (source local). */
+  id: string;
+  source: "google" | "local";
+  name: string;
+  secondary: string;
+};

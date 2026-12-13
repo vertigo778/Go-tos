@@ -1,0 +1,418 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getCityById, getViewer } from "@/lib/data";
+import { listSlug } from "@/lib/slug";
+import { placeDetails, placesEnabled, searchText, type PlaceDetails } from "@/lib/places";
+import { listNameFromFilename, parseTakeoutCsv } from "@/lib/takeout";
+import type { City } from "@/lib/types";
+
+export type ActionResult = { error?: string };
+
+async function requireViewer() {
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
+  return viewer;
+}
+
+function msg(e: unknown): string {
+  if (e && typeof e === "object" && "message" in e) return String((e as { message: string }).message);
+  return "Something went wrong";
+}
+
+const Vote = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
+// Postgres accepts any 8-4-4-4-12 hex id; zod's .uuid() also checks RFC version bits.
+const Uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "Invalid id");
+const isUuid = (v: unknown): v is string => Uuid.safeParse(v).success;
+const isVote = (v: unknown): v is -1 | 0 | 1 => Vote.safeParse(v).success;
+
+// ---------------------------------------------------------------------------
+// Votes
+// ---------------------------------------------------------------------------
+export async function voteList(listId: string, value: -1 | 0 | 1): Promise<ActionResult> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in to vote" };
+  if (!isUuid(listId) || !isVote(value)) return { error: "Invalid vote" };
+  const supabase = await createClient();
+  const { error } =
+    value === 0
+      ? await supabase.from("list_votes").delete().match({ user_id: viewer.id, list_id: listId })
+      : await supabase.from("list_votes").upsert({ user_id: viewer.id, list_id: listId, value });
+  return error ? { error: error.message } : {};
+}
+
+export async function voteEntry(entryId: string, value: -1 | 0 | 1): Promise<ActionResult> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in to vote" };
+  if (!isUuid(entryId) || !isVote(value)) return { error: "Invalid vote" };
+  const supabase = await createClient();
+  const { error } =
+    value === 0
+      ? await supabase.from("entry_votes").delete().match({ user_id: viewer.id, entry_id: entryId })
+      : await supabase.from("entry_votes").upsert({ user_id: viewer.id, entry_id: entryId, value });
+  return error ? { error: error.message } : {};
+}
+
+// ---------------------------------------------------------------------------
+// Follow / save / copy
+// ---------------------------------------------------------------------------
+export async function setFollow(profileId: string, follow: boolean): Promise<ActionResult> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in to follow makers" };
+  if (!isUuid(profileId)) return { error: "Invalid profile" };
+  if (profileId === viewer.id) return { error: "That's you" };
+  const supabase = await createClient();
+  const { error } = follow
+    ? await supabase.from("follows").upsert({ follower_id: viewer.id, followee_id: profileId })
+    : await supabase.from("follows").delete().match({ follower_id: viewer.id, followee_id: profileId });
+  revalidatePath("/", "layout");
+  return error ? { error: error.message } : {};
+}
+
+export async function setSaved(listId: string, save: boolean): Promise<ActionResult> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in to save lists" };
+  if (!isUuid(listId)) return { error: "Invalid list" };
+  const supabase = await createClient();
+  const { error } = save
+    ? await supabase.from("saves").upsert({ user_id: viewer.id, list_id: listId })
+    : await supabase.from("saves").delete().match({ user_id: viewer.id, list_id: listId });
+  revalidatePath("/saved");
+  return error ? { error: error.message } : {};
+}
+
+export async function copyList(listId: string): Promise<ActionResult> {
+  await requireViewer();
+  if (!isUuid(listId)) return { error: "Invalid list" };
+  const supabase = await createClient();
+  const { data: src } = await supabase.from("lists").select("title").eq("id", listId).single();
+  if (!src) return { error: "List not found" };
+  const { data, error } = await supabase.rpc("copy_list", {
+    p_list: listId,
+    p_slug: listSlug(`my-version-of-${src.title}`),
+  });
+  if (error) return { error: error.message };
+  redirect(`/lists/${data as string}/edit?copied=1`);
+}
+
+// ---------------------------------------------------------------------------
+// Comments
+// ---------------------------------------------------------------------------
+export async function addComment(listId: string, body: string, path: string): Promise<ActionResult> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in to comment" };
+  const text = body.trim();
+  if (!text) return { error: "Write something first" };
+  if (text.length > 2000) return { error: "Keep it under 2,000 characters" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("comments").insert({ list_id: listId, author_id: viewer.id, body: text });
+  if (error) return { error: error.message };
+  revalidatePath(path);
+  return {};
+}
+
+export async function deleteComment(commentId: string, path: string): Promise<ActionResult> {
+  await requireViewer();
+  const supabase = await createClient();
+  const { error } = await supabase.from("comments").delete().eq("id", commentId);
+  if (error) return { error: error.message };
+  revalidatePath(path);
+  return {};
+}
+
+// ---------------------------------------------------------------------------
+// Lists
+// ---------------------------------------------------------------------------
+const ListFields = z.object({
+  title: z.string().trim().min(3, "Title needs at least 3 characters").max(120),
+  description: z.string().trim().max(1000).optional().default(""),
+  city_id: Uuid,
+  tags: z
+    .string()
+    .optional()
+    .default("")
+    .transform((s) =>
+      [...new Set(s.split(",").map((t) => t.trim()).filter(Boolean).map((t) => t.slice(0, 24)))].slice(0, 6),
+    ),
+});
+
+export async function createList(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const viewer = await requireViewer();
+  const parsed = ListFields.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("lists")
+    .insert({
+      slug: listSlug(parsed.data.title),
+      owner_id: viewer.id,
+      city_id: parsed.data.city_id,
+      title: parsed.data.title,
+      description: parsed.data.description || null,
+      tags: parsed.data.tags,
+      is_public: false,
+    })
+    .select("id")
+    .single();
+  if (error) return { error: error.message };
+  redirect(`/lists/${data.id}/edit`);
+}
+
+export async function updateList(listId: string, _prev: ActionResult, form: FormData): Promise<ActionResult> {
+  await requireViewer();
+  const parsed = ListFields.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("lists")
+    .update({
+      title: parsed.data.title,
+      description: parsed.data.description || null,
+      tags: parsed.data.tags,
+      city_id: parsed.data.city_id,
+    })
+    .eq("id", listId);
+  if (error) return { error: error.message };
+  revalidatePath(`/lists/${listId}/edit`);
+  return {};
+}
+
+export async function setPublished(listId: string, isPublic: boolean): Promise<ActionResult> {
+  await requireViewer();
+  const supabase = await createClient();
+  const { data: list } = await supabase.from("lists").select("entry_count").eq("id", listId).single();
+  if (isPublic && (list?.entry_count ?? 0) < 3) return { error: "Add at least 3 places before publishing" };
+  const { error } = await supabase.from("lists").update({ is_public: isPublic }).eq("id", listId);
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function deleteList(listId: string): Promise<ActionResult> {
+  const viewer = await requireViewer();
+  const supabase = await createClient();
+  const { error } = await supabase.from("lists").delete().eq("id", listId);
+  if (error) return { error: error.message };
+  redirect(`/u/${viewer.profile.username}`);
+}
+
+// ---------------------------------------------------------------------------
+// Places and entries
+// ---------------------------------------------------------------------------
+
+/** Store (or refresh) a Google place and return our place id. Service role: places are server-written only. */
+async function upsertGooglePlace(d: PlaceDetails, cityId: string | null): Promise<string> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("places")
+    .upsert(
+      {
+        source: "google",
+        google_place_id: d.google_place_id,
+        city_id: cityId,
+        name: d.name,
+        address: d.address,
+        neighborhood: d.neighborhood,
+        primary_type: d.primary_type,
+        price_level: d.price_level,
+        maps_uri: d.maps_uri,
+        location: d.lat != null && d.lng != null ? `SRID=4326;POINT(${d.lng} ${d.lat})` : null,
+        fetched_at: new Date().toISOString(),
+      },
+      { onConflict: "google_place_id" },
+    )
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id as string;
+}
+
+async function nextPosition(listId: string): Promise<number> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("list_entries").select("position").eq("list_id", listId).order("position", { ascending: false }).limit(1);
+  return (data?.[0]?.position ?? 0) + 1;
+}
+
+export async function addEntry(
+  listId: string,
+  suggestion: { id: string; source: "google" | "local" },
+  sessionToken: string,
+  note = "",
+): Promise<ActionResult> {
+  await requireViewer();
+  const supabase = await createClient();
+  const { data: list } = await supabase.from("lists").select("id, city_id, entry_count").eq("id", listId).single();
+  if (!list) return { error: "List not found" };
+  if (list.entry_count >= 100) return { error: "Lists max out at 100 places" };
+  try {
+    let placeId = suggestion.id;
+    if (suggestion.source === "google") {
+      if (!placesEnabled()) return { error: "Google Places isn't configured" };
+      const details = await placeDetails(suggestion.id, sessionToken);
+      placeId = await upsertGooglePlace(details, list.city_id);
+    }
+    const { error } = await supabase.from("list_entries").insert({
+      list_id: listId,
+      place_id: placeId,
+      position: await nextPosition(listId),
+      note: note.replace(/[\r\n]+/g, " ").trim().slice(0, 280) || null,
+    });
+    if (error) {
+      if (error.code === "23505") return { error: "That place is already on this list" };
+      return { error: error.message };
+    }
+  } catch (e) {
+    return { error: msg(e) };
+  }
+  revalidatePath(`/lists/${listId}/edit`);
+  return {};
+}
+
+export async function updateEntryNote(entryId: string, note: string): Promise<ActionResult> {
+  await requireViewer();
+  const clean = note.replace(/[\r\n]+/g, " ").trim().slice(0, 280);
+  const supabase = await createClient();
+  const { error } = await supabase.from("list_entries").update({ note: clean || null }).eq("id", entryId);
+  return error ? { error: error.message } : {};
+}
+
+export async function removeEntry(entryId: string, listId: string): Promise<ActionResult> {
+  await requireViewer();
+  const supabase = await createClient();
+  const { error } = await supabase.from("list_entries").delete().eq("id", entryId);
+  if (error) return { error: error.message };
+  revalidatePath(`/lists/${listId}/edit`);
+  return {};
+}
+
+/** Save a full new order (ids top to bottom). */
+export async function reorderEntries(listId: string, orderedIds: string[]): Promise<ActionResult> {
+  await requireViewer();
+  if (!isUuid(listId) || orderedIds.length > 100 || !orderedIds.every(isUuid)) return { error: "Invalid order" };
+  const supabase = await createClient();
+  const results = await Promise.all(
+    orderedIds.map((id, i) => supabase.from("list_entries").update({ position: i + 1 }).eq("id", id).eq("list_id", listId)),
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) return { error: failed.error.message };
+  revalidatePath(`/lists/${listId}/edit`);
+  return {};
+}
+
+// ---------------------------------------------------------------------------
+// Profile
+// ---------------------------------------------------------------------------
+const ProfileFields = z.object({
+  username: z.string().trim().regex(/^[a-zA-Z0-9_]{3,24}$/, "Usernames are 3 to 24 letters, numbers or underscores"),
+  display_name: z.string().trim().min(1, "Add a display name").max(60),
+  bio: z.string().trim().max(280).optional().default(""),
+  home_city_id: z.string().optional().default(""),
+});
+
+export async function updateProfile(_prev: ActionResult & { ok?: boolean }, form: FormData): Promise<ActionResult & { ok?: boolean }> {
+  const viewer = await requireViewer();
+  const parsed = ProfileFields.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      username: parsed.data.username,
+      display_name: parsed.data.display_name,
+      bio: parsed.data.bio || null,
+      home_city_id: parsed.data.home_city_id || null,
+    })
+    .eq("id", viewer.id);
+  if (error) return { error: error.code === "23505" ? "That username is taken" : error.message };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function signOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/");
+}
+
+// ---------------------------------------------------------------------------
+// Google Maps (Takeout CSV) import
+// ---------------------------------------------------------------------------
+export type ImportResult = ActionResult & { listId?: string; matched?: number; unmatched?: string[] };
+
+async function matchRow(
+  row: { title: string; lat: number | null; lng: number | null },
+  city: City,
+): Promise<string | null> {
+  const supabase = await createClient();
+  // 1. A place we already know by name in this city.
+  const { data: local } = await supabase.rpc("search_places", { p_query: row.title, p_city: city.id, p_limit: 1 });
+  const hit = (local as { id: string; name: string }[] | null)?.[0];
+  if (hit && hit.name.toLowerCase() === row.title.toLowerCase()) return hit.id;
+  // 2. Google text search, biased to the pin (if the URL had one) or the city.
+  if (placesEnabled()) {
+    const near = row.lat != null && row.lng != null ? { lat: row.lat, lng: row.lng, radius_m: 500 } : city;
+    const d = await searchText(row.title, near);
+    if (d) return upsertGooglePlace(d, city.id);
+  }
+  return hit?.id ?? null;
+}
+
+export async function importTakeout(_prev: ImportResult, form: FormData): Promise<ImportResult> {
+  const viewer = await requireViewer();
+  const file = form.get("file");
+  const cityId = String(form.get("city_id") ?? "");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a CSV file from your Takeout export" };
+  if (file.size > 1_000_000) return { error: "That file is over 1 MB. Saved lists are usually much smaller." };
+  const city = await getCityById(cityId);
+  if (!city) return { error: "Pick a city" };
+
+  let rows;
+  try {
+    rows = parseTakeoutCsv(await file.text());
+  } catch (e) {
+    return { error: msg(e) };
+  }
+  if (rows.length === 0) return { error: "No places found in that file" };
+  rows = rows.slice(0, 100);
+
+  const title = String(form.get("title") || "").trim() || listNameFromFilename(file.name);
+  const supabase = await createClient();
+  const { data: list, error } = await supabase
+    .from("lists")
+    .insert({
+      slug: listSlug(title),
+      owner_id: viewer.id,
+      city_id: city.id,
+      title: title.length >= 3 ? title.slice(0, 120) : `${title} list`,
+      tags: [],
+      is_public: false,
+    })
+    .select("id")
+    .single();
+  if (error) return { error: error.message };
+
+  const unmatched: string[] = [];
+  let position = 0;
+  const seen = new Set<string>();
+  // Small batches keep us polite to the Places API.
+  for (let i = 0; i < rows.length; i += 5) {
+    const batch = rows.slice(i, i + 5);
+    const ids = await Promise.all(batch.map((r) => matchRow(r, city).catch(() => null)));
+    for (let j = 0; j < batch.length; j++) {
+      const placeId = ids[j];
+      if (!placeId || seen.has(placeId)) {
+        if (!placeId) unmatched.push(batch[j].title);
+        continue;
+      }
+      seen.add(placeId);
+      position += 1;
+      await supabase.from("list_entries").insert({ list_id: list.id, place_id: placeId, position, note: batch[j].note || null });
+    }
+  }
+  revalidatePath(`/u/${viewer.profile.username}`);
+  return { listId: list.id, matched: position, unmatched };
+}

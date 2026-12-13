@@ -1,0 +1,168 @@
+// End-to-end smoke test against a running app + local Supabase (with Mailpit).
+//   npx supabase@3 db reset && npm run build && npm start   (in another shell)
+//   node e2e/smoke.mjs
+// Signs up by magic link, builds and publishes a list, votes, comments,
+// follows, saves, copies and imports a Takeout CSV. Screenshots go to e2e/out/.
+import { chromium } from "playwright";
+import fs from "node:fs";
+import path from "node:path";
+
+const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
+const OUT = path.join(path.dirname(new URL(import.meta.url).pathname), "out");
+fs.mkdirSync(OUT, { recursive: true });
+const email = `elan.e2e.${Date.now()}@example.com`;
+
+const step = (m) => console.log(`- ${m}`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function magicLink(to) {
+  for (let i = 0; i < 30; i++) {
+    const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`);
+    const { messages = [] } = await res.json();
+    if (messages.length) {
+      const msg = await (await fetch(`${MAILPIT}/api/v1/message/${messages[0].ID}`)).json();
+      const m = (msg.Text ?? msg.HTML).match(/https?:\/\/[^\s)"<]+verify[^\s)"<]+/);
+      if (m) return m[0].replace(/&amp;/g, "&");
+    }
+    await sleep(500);
+  }
+  throw new Error("no magic link email");
+}
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+page.on("pageerror", (e) => console.error("PAGE ERROR", e.message));
+const shot = (name) => page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: true });
+
+try {
+  await page.goto(`${BASE}/los-angeles`);
+  await page.getByRole("heading", { name: "Los Angeles", level: 1 }).waitFor();
+  await shot("01-city");
+  step("city page renders");
+
+  await page.goto(`${BASE}/los-angeles/my-la-taco-go-tos-mk3f`);
+  await page.getByRole("button", { name: "Upvote list" }).click();
+  await page.waitForURL(/\/login\?next=/);
+  step("voting while signed out sends you to sign in");
+
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: /sign-in link/ }).click();
+  await page.getByText("Check").waitFor();
+  await page.goto(await magicLink(email));
+  await page.waitForURL((u) => u.pathname.includes("/los-angeles/my-la-taco-go-tos-mk3f"));
+  step("magic link signs in and returns to the list");
+
+  // Vote list + entry, follow, save, comment
+  await page.getByRole("button", { name: "Upvote list" }).click();
+  await page.getByRole("button", { name: "This belongs" }).first().click();
+  await page.getByRole("button", { name: "Follow", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByLabel("Add a comment").fill("Adding Sonoratown to my March trip.");
+  await page.getByRole("button", { name: "Post" }).click();
+  await page.getByText("Adding Sonoratown to my March trip.").waitFor();
+  await sleep(500);
+  await page.reload();
+  const listScore = await page.locator("button[aria-label='Upvote list'] + span").innerText();
+  if (listScore !== "4") throw new Error(`list score after vote = ${listScore}, want 4`);
+  if ((await page.getByRole("button", { name: "Upvote list" }).getAttribute("aria-pressed")) !== "true") throw new Error("list vote not persisted");
+  if ((await page.getByRole("button", { name: "This belongs" }).first().getAttribute("aria-pressed")) !== "true") throw new Error("entry vote not persisted");
+  await page.getByRole("button", { name: "Following" }).waitFor();
+  await page.getByRole("button", { name: /Saved for Los Angeles/ }).waitFor();
+  await shot("02-list-signed-in");
+  step("votes, follow, save and comment persist");
+
+  await page.goto(`${BASE}/saved`);
+  await page.getByText("My LA taco go-tos").first().waitFor();
+  step("saved page shows the list");
+
+  await page.goto(`${BASE}/`);
+  await page.getByRole("heading", { name: "From makers you follow" }).waitFor();
+  await page.getByText("My LA taco go-tos").first().waitFor();
+  await shot("03-home-feed");
+  step("home feed shows followed maker's list");
+
+  // Create a list with the place picker
+  await page.goto(`${BASE}/lists/new`);
+  await page.getByLabel("Title").fill("Coffee and a view");
+  await page.getByLabel("Tags").fill("Coffee, Views");
+  await page.getByRole("button", { name: "Create and add places" }).click();
+  await page.waitForURL(/\/lists\/[0-9a-f-]+\/edit/);
+  const editUrl = page.url();
+  for (const q of ["Maru", "Griffith", "Verve"]) {
+    await page.getByLabel("Add a place").fill(q);
+    await page.locator("#place-results [role=option]").first().click();
+    await page.getByRole("listitem").filter({ hasText: new RegExp(q) }).first().waitFor();
+  }
+  step("place picker adds three places");
+  await page.getByLabel("Note").first().fill("Pour-over, then walk up the hill.");
+  await page.getByLabel("Note").first().blur();
+  await page.getByText("Saved", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /Move Griffith Observatory up/ }).click();
+  await sleep(800);
+  await page.getByRole("button", { name: "Publish list" }).click();
+  await page.getByText("Published", { exact: true }).waitFor();
+  await shot("04-editor");
+  step("notes, reorder and publish work");
+
+  await page.getByRole("link", { name: "View list" }).click();
+  await page.getByRole("heading", { name: "Coffee and a view" }).waitFor();
+  const names = await page.locator("ol li .text-\\[19px\\]").allInnerTexts();
+  if (names[0] !== "Griffith Observatory") throw new Error(`order after move: ${names.join(", ")}`);
+  await shot("05-my-list");
+  step("published list page shows new order");
+
+  // Copy Maya's list
+  await page.goto(`${BASE}/los-angeles/my-la-taco-go-tos-mk3f`);
+  await page.getByRole("button", { name: "Make it yours" }).click();
+  await page.waitForURL(/\/edit\?copied=1/);
+  await page.getByText("Copied.").waitFor();
+  if ((await page.getByLabel("Note").count()) !== 8) throw new Error("copy missing entries");
+  step("copy creates a private draft with all 8 entries");
+
+  // Import Takeout CSV
+  const csvPath = path.join(OUT, "Want to go.csv");
+  fs.writeFileSync(
+    csvPath,
+    'Title,Note,URL,Tags,Comment\nThe Getty,Gardens,"https://www.google.com/maps/place/The+Getty/@34.078,-118.474,17z",,\nGrand Central Market,,https://www.google.com/maps/place/Grand+Central+Market,,\nNowhere Real Cafe,,https://www.google.com/maps/place/Nowhere,,\n',
+  );
+  await page.goto(`${BASE}/import`);
+  await page.locator("input[type=file]").setInputFiles(csvPath);
+  await page.getByRole("button", { name: /Import as a private draft/ }).click();
+  await page.getByText("Imported 2 places").waitFor();
+  await page.getByText(/Nowhere Real Cafe/).waitFor();
+  await shot("06-import");
+  step("Takeout import matches 2 of 3 and reports the miss");
+
+  // Profile
+  await page.goto(`${BASE}/settings`);
+  await page.getByLabel("Username").fill(`elan_${Date.now() % 100000}`);
+  await page.getByLabel("Display name").fill("Elan");
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByText("Saved.").waitFor();
+  await page.getByRole("link", { name: "Your profile" }).click();
+  await page.getByRole("heading", { name: "Elan" }).waitFor();
+  await page.getByRole("heading", { name: "Your drafts" }).waitFor();
+  await shot("07-profile");
+  step("profile settings save; profile shows drafts and published lists");
+
+  // Search
+  await page.goto(`${BASE}/search?q=getty`);
+  await page.getByText("The places every first-timer").first().waitFor();
+  step("search finds lists by a place on them");
+
+  // Signed-out visitor can't see drafts
+  const anon = await browser.newPage();
+  const r = await anon.goto(editUrl);
+  if (!anon.url().includes("/login")) throw new Error("edit page reachable signed out");
+  void r;
+  step("edit page requires sign-in");
+
+  console.log("E2E PASSED");
+} catch (e) {
+  await shot("zz-failure").catch(() => {});
+  console.error("E2E FAILED:", e.message);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}
