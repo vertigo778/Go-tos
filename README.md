@@ -41,8 +41,9 @@ PostGIS (no Docker), using `supabase/tests/supabase_stub.sql`.
 
 ## Deploying
 
-1. Create a Supabase project, then `npx supabase@3 link` and `npx supabase@3 db push`
-   (do not run `seed.sql` in production).
+1. Supabase project `go-tos` (ref `sluirdcgnuxyqkxekpmn`, us-west-1) exists and has
+   both migrations applied. For new migrations: `npx supabase@3 link --project-ref
+   sluirdcgnuxyqkxekpmn` then `npx supabase@3 db push`. Never run `seed.sql` there.
 2. In Supabase Auth, set the Site URL and add `https://<domain>/auth/callback` to redirect URLs.
 3. Google Cloud: enable Places API (New) and Maps JavaScript API. One server key
    restricted to Places, one browser key restricted to Maps JS and your domain,
