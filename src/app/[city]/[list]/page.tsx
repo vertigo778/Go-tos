@@ -4,7 +4,9 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { getListBySlug, getProfileStats, getViewer } from "@/lib/data";
 import { Avatar } from "@/components/avatar";
 import { Comments } from "@/components/comments";
+import { InlineListText } from "@/components/inline-list-text";
 import { ListBody } from "@/components/list-body";
+import { PublishControls } from "@/components/publish-controls";
 import { CopyButton, FollowButton, SaveButton, VoteControl } from "@/components/social-buttons";
 import { survivalRate, timeAgo } from "@/lib/format";
 import { SITE_URL } from "@/lib/env";
@@ -66,12 +68,23 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
         {list.tags[0] && <> / {list.tags[0]}</>}
       </div>
       {!list.is_public && (
-        <div className="mb-4 rounded-xl bg-accent-wash border border-accent-line px-4 py-3 text-sm">
-          This list is a private draft. <Link href={`/lists/${list.id}/edit`} className="font-semibold text-accent">Edit and publish it</Link>
+        <div className="mb-4 rounded-xl bg-accent-wash border border-accent-line px-4 py-3 text-sm flex flex-wrap items-center gap-3">
+          <span className="flex-1">Only you can see this list until you publish it.</span>
+          {isOwner && <PublishControls listId={list.id} isPublic={false} entryCount={entries.length} compact />}
         </div>
       )}
-      <h1 className="font-display text-[34px] md:text-[40px] leading-[1.1] tracking-tight font-bold mb-3">{list.title}</h1>
-      {list.description && <p className="text-[16px] leading-relaxed text-ink-2 mb-4">{list.description}</p>}
+      {isOwner ? (
+        <>
+          <h1 className="sr-only">{list.title}</h1>
+          <InlineListText listId={list.id} field="title" initial={list.title} className="font-display text-[34px] md:text-[40px] leading-[1.1] tracking-tight font-bold" />
+          <InlineListText listId={list.id} field="description" initial={list.description ?? ""} className="text-[16px] leading-relaxed text-ink-2" />
+        </>
+      ) : (
+        <>
+          <h1 className="font-display text-[34px] md:text-[40px] leading-[1.1] tracking-tight font-bold mb-3">{list.title}</h1>
+          {list.description && <p className="text-[16px] leading-relaxed text-ink-2 mb-4">{list.description}</p>}
+        </>
+      )}
       {d.copiedFrom && (
         <p className="text-sm text-muted mb-4">
           Remixed from <Link href={`/${d.copiedFrom.city_slug}/${d.copiedFrom.slug}`} className="underline">{d.copiedFrom.title}</Link>
@@ -95,7 +108,7 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
         <CopyButton listId={list.id} signedIn={!!viewer} />
         {isOwner && (
           <Link href={`/lists/${list.id}/edit`} className="inline-flex items-center h-11 px-4 rounded-full border border-line-2 text-sm font-semibold">
-            Edit
+            Tags &amp; settings
           </Link>
         )}
       </div>
@@ -129,7 +142,11 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
   return (
     <main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <ListBody entries={entries} entryVotes={vs.entryVotes} center={{ lat: city.lat, lng: city.lng }} header={header} footer={footer} />
+      <ListBody
+        entries={entries} entryVotes={vs.entryVotes} center={{ lat: city.lat, lng: city.lng }} header={header}
+        footer={footer}
+        owner={isOwner ? { listId: list.id, cityId: city.id, cityName: city.name } : undefined}
+      />
     </main>
   );
 }

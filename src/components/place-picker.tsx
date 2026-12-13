@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { addEntry } from "@/app/actions";
+import { SearchIcon } from "@/components/icons";
 import type { PlaceSuggestion } from "@/lib/types";
 
 function newSessionToken() {
@@ -13,7 +14,21 @@ function newSessionToken() {
  * that follows a pick share one session token, which Google bills as a
  * single session.
  */
-export function PlacePicker({ listId, cityId, cityName }: { listId: string; cityId: string; cityName: string }) {
+export function PlacePicker({
+  listId,
+  cityId,
+  cityName,
+  variant = "form",
+  onAdded,
+}: {
+  listId: string;
+  cityId: string;
+  cityName: string;
+  /** "map" floats over the list page map, Google Maps style. */
+  variant?: "form" | "map";
+  onAdded?: (entryId: string, name: string) => void;
+}) {
+  const onMap = variant === "map";
   const [q, setQ] = useState("");
   const [results, setResults] = useState<PlaceSuggestion[]>([]);
   const [open, setOpen] = useState(false);
@@ -53,6 +68,7 @@ export function PlacePicker({ listId, cityId, cityName }: { listId: string; city
       if (res.error) setError(res.error);
       else {
         setError(null);
+        if (res.entryId) onAdded?.(res.entryId, s.name);
         setQ("");
         setResults([]);
       }
@@ -61,7 +77,7 @@ export function PlacePicker({ listId, cityId, cityName }: { listId: string; city
 
   return (
     <div className="relative">
-      <label htmlFor="place-search" className="text-sm font-semibold block mb-1.5">Add a place</label>
+      <label htmlFor="place-search" className={onMap ? "sr-only" : "text-sm font-semibold block mb-1.5"}>Add a place</label>
       <input
         id="place-search"
         role="combobox"
@@ -90,8 +106,12 @@ export function PlacePicker({ listId, cityId, cityName }: { listId: string; city
             pick(results[active]);
           } else if (e.key === "Escape") setOpen(false);
         }}
-        placeholder={pending ? "Adding…" : `Search places in ${cityName}`}
-        className="h-12 px-4 rounded-xl border border-line-2 outline-none focus:border-ink w-full"
+        placeholder={pending ? "Adding…" : onMap ? `Add a place in ${cityName}` : `Search places in ${cityName}`}
+        className={
+          onMap
+            ? "h-12 pl-11 pr-4 rounded-full bg-paper shadow-lg border border-line outline-none focus:border-ink w-full text-[15px]"
+            : "h-12 px-4 rounded-xl border border-line-2 outline-none focus:border-ink w-full"
+        }
       />
       {open && results.length > 0 && (
         <ul id="place-results" role="listbox" className="absolute z-10 left-0 right-0 mt-1 bg-paper border border-line-2 rounded-xl shadow-lg overflow-hidden">
@@ -116,7 +136,16 @@ export function PlacePicker({ listId, cityId, cityName }: { listId: string; city
       {open && q.length >= 2 && results.length === 0 && (
         <div className="absolute z-10 left-0 right-0 mt-1 bg-paper border border-line-2 rounded-xl px-4 py-3 text-sm text-muted">No matches yet. Keep typing.</div>
       )}
-      {error && <p role="alert" className="text-accent text-sm mt-2">{error}</p>}
+      {onMap && (
+        <span aria-hidden className="pointer-events-none absolute left-4 top-3.5 text-muted">
+          <SearchIcon />
+        </span>
+      )}
+      {error && (
+        <p role="alert" className={`text-accent text-sm mt-2 ${onMap ? "bg-paper rounded-lg px-3 py-2 shadow" : ""}`}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }

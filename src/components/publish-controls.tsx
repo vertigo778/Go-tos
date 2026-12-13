@@ -3,7 +3,18 @@
 import { useState, useTransition } from "react";
 import { deleteList, setPublished } from "@/app/actions";
 
-export function PublishControls({ listId, isPublic, entryCount }: { listId: string; isPublic: boolean; entryCount: number }) {
+export function PublishControls({
+  listId,
+  isPublic,
+  entryCount,
+  compact = false,
+}: {
+  listId: string;
+  isPublic: boolean;
+  entryCount: number;
+  /** Just the publish button, for the list page banner. */
+  compact?: boolean;
+}) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -17,12 +28,12 @@ export function PublishControls({ listId, isPublic, entryCount }: { listId: stri
             setError(res.error ?? null);
           })
         }
-        className={`h-12 rounded-full font-semibold ${isPublic ? "border border-line-2" : "bg-accent text-white"}`}
+        className={`${compact ? "h-9 px-4 text-sm" : "h-12"} rounded-full font-semibold ${isPublic ? "border border-line-2" : "bg-accent text-white"}`}
       >
         {isPublic ? "Unpublish (make private)" : entryCount < 3 ? `Publish (add ${3 - entryCount} more)` : "Publish list"}
       </button>
       {error && <p role="alert" className="text-accent text-sm">{error}</p>}
-      {confirming ? (
+      {compact ? null : confirming ? (
         <div className="flex gap-2 items-center text-sm">
           <span>Delete this list for good?</span>
           <button className="font-semibold text-accent" onClick={() => start(async () => void (await deleteList(listId)))}>Delete</button>

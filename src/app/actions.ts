@@ -13,6 +13,12 @@ import type { City } from "@/lib/types";
 
 export type ActionResult = { error?: string };
 
+/** Refresh both the editor and the public list page after an owner edit. */
+function revalidateList(listId: string) {
+  revalidatePath(`/lists/${listId}/edit`);
+  revalidatePath("/[city]/[list]", "page");
+}
+
 async function requireViewer() {
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
@@ -177,7 +183,34 @@ export async function updateList(listId: string, _prev: ActionResult, form: Form
     })
     .eq("id", listId);
   if (error) return { error: error.message };
-  revalidatePath(`/lists/${listId}/edit`);
+  revalidateList(listId);
+  return {};
+}
+
+const ListText = z.object({
+  title: z.string().trim().min(3, "Title needs at least 3 characters").max(120),
+  description: z.string().trim().max(1000),
+});
+
+/** Inline edit of a list's title or description from the list page. */
+export async function updateListText(
+  listId: string,
+  field: "title" | "description",
+  value: string,
+): Promise<ActionResult> {
+  await requireViewer();
+  if (!isUuid(listId) || (field !== "title" && field !== "description")) return { error: "Invalid edit" };
+  const parsed = ListText.shape[field].safeParse(value);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("lists")
+    .update({ [field]: parsed.data || (field === "description" ? null : parsed.data) })
+    .eq("id", listId)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "You can only edit your own lists" };
+  revalidateList(listId);
   return {};
 }
 
@@ -242,7 +275,7 @@ export async function addEntry(
   suggestion: { id: string; source: "google" | "local" },
   sessionToken: string,
   note = "",
-): Promise<ActionResult> {
+): Promise<ActionResult & { entryId?: string }> {
   await requireViewer();
   const supabase = await createClient();
   const { data: list } = await supabase.from("lists").select("id, city_id, entry_count").eq("id", listId).single();
@@ -255,21 +288,25 @@ export async function addEntry(
       const details = await placeDetails(suggestion.id, sessionToken);
       placeId = await upsertGooglePlace(details, list.city_id);
     }
-    const { error } = await supabase.from("list_entries").insert({
-      list_id: listId,
-      place_id: placeId,
-      position: await nextPosition(listId),
-      note: note.replace(/[\r\n]+/g, " ").trim().slice(0, 280) || null,
-    });
+    const { data: entry, error } = await supabase
+      .from("list_entries")
+      .insert({
+        list_id: listId,
+        place_id: placeId,
+        position: await nextPosition(listId),
+        note: note.replace(/[\r\n]+/g, " ").trim().slice(0, 280) || null,
+      })
+      .select("id")
+      .single();
     if (error) {
       if (error.code === "23505") return { error: "That place is already on this list" };
       return { error: error.message };
     }
+    revalidateList(listId);
+    return { entryId: entry.id as string };
   } catch (e) {
     return { error: msg(e) };
   }
-  revalidatePath(`/lists/${listId}/edit`);
-  return {};
 }
 
 export async function updateEntryNote(entryId: string, note: string): Promise<ActionResult> {
@@ -285,7 +322,7 @@ export async function removeEntry(entryId: string, listId: string): Promise<Acti
   const supabase = await createClient();
   const { error } = await supabase.from("list_entries").delete().eq("id", entryId);
   if (error) return { error: error.message };
-  revalidatePath(`/lists/${listId}/edit`);
+  revalidateList(listId);
   return {};
 }
 
@@ -299,7 +336,7 @@ export async function reorderEntries(listId: string, orderedIds: string[]): Prom
   );
   const failed = results.find((r) => r.error);
   if (failed?.error) return { error: failed.error.message };
-  revalidatePath(`/lists/${listId}/edit`);
+  revalidateList(listId);
   return {};
 }
 

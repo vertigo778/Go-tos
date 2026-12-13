@@ -71,7 +71,7 @@ export function EntryEditor({ listId, entries }: { listId: string; entries: Entr
   );
 }
 
-function NoteField({ entryId, initial }: { entryId: string; initial: string }) {
+export function NoteField({ entryId, initial, inline = false }: { entryId: string; initial: string; inline?: boolean }) {
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [status, setStatus] = useState<"" | "saving" | "saved" | "error">("");
@@ -93,9 +93,13 @@ function NoteField({ entryId, initial }: { entryId: string; initial: string }) {
         onChange={(e) => setValue(e.target.value)}
         onBlur={save}
         onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-        placeholder="One line on why it's on the list"
+        placeholder={inline ? "Add a note on why it's here…" : "One line on why it's on the list"}
         aria-label="Note"
-        className="w-full h-10 px-3 rounded-lg border border-line outline-none focus:border-ink text-[15px]"
+        className={
+          inline
+            ? "w-full -mx-2 px-2 py-1 rounded-md border border-transparent hover:border-line focus:border-ink outline-none bg-transparent text-[15px] text-ink-2 placeholder:text-faint"
+            : "w-full h-10 px-3 rounded-lg border border-line outline-none focus:border-ink text-[15px]"
+        }
       />
       <span className="text-xs text-muted" aria-live="polite">
         {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : status === "error" ? "Couldn't save" : ""}

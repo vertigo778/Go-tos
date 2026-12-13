@@ -112,6 +112,22 @@ try {
   await shot("05-my-list");
   step("published list page shows new order");
 
+  // Owner edits right on the list page, no Edit button.
+  await page.getByLabel("Add a place").fill("Grand Central");
+  await page.locator("#place-results [role=option]").first().click();
+  await page.locator("ol li [data-place-name]", { hasText: "Grand Central Market" }).waitFor();
+  const title = page.getByLabel("List title");
+  await title.fill("Coffee, eggs and a view");
+  await title.press("Enter");
+  await page.getByText("Saved", { exact: true }).first().waitFor();
+  await page.getByRole("button", { name: /Remove Grand Central Market/ }).click();
+  await page.locator("ol li [data-place-name]", { hasText: "Grand Central Market" }).waitFor({ state: "detached" });
+  await page.reload();
+  if ((await page.getByLabel("List title").inputValue()) !== "Coffee, eggs and a view") throw new Error("inline title not saved");
+  if ((await page.locator("ol li [data-place-name]", { hasText: "Grand Central Market" }).count()) !== 0) throw new Error("remove not saved");
+  await shot("05b-owner-inline");
+  step("owner adds from the map search, renames and removes inline");
+
   // Copy Maya's list
   await page.goto(`${BASE}/los-angeles/my-la-taco-go-tos-mk3f`);
   await page.getByRole("button", { name: "Make it yours" }).click();
