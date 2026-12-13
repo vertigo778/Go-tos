@@ -98,7 +98,9 @@ function subscribePointer(cb: () => void) {
 export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: boolean }) {
   const { photo, rating } = usePlaceExtras(pin.googlePlaceId);
   const price = priceLabel(pin.priceLevel ?? null);
-  const ring = on ? "#C2410C" : hot ? "#16181D" : "#FFFFFF";
+  // A dark outline keeps pills readable on the light map; selected turns orange.
+  const ring = on ? "#C2410C" : "#16181D";
+  const ringWidth = on ? 2.5 : hot ? 2 : 1.5;
   return (
     <span
       className="flex flex-col items-center"
@@ -106,7 +108,7 @@ export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: bool
     >
       <span
         className="flex items-center gap-1.5 rounded-full bg-white shadow-md pr-3 pl-1 py-1"
-        style={{ boxShadow: `0 0 0 2px ${ring}, 0 2px 6px rgba(0,0,0,.25)`, transform: hot ? "scale(1.08)" : undefined }}
+        style={{ boxShadow: `0 0 0 ${ringWidth}px ${ring}, 0 2px 6px rgba(0,0,0,.3)`, transform: hot ? "scale(1.08)" : undefined }}
       >
         <span
           className="relative shrink-0 rounded-full overflow-hidden flex items-center justify-center text-white text-xs font-bold"
@@ -142,11 +144,8 @@ export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: bool
           )}
         </span>
       </span>
-      <span
-        aria-hidden
-        className="w-0 h-0"
-        style={{ borderLeft: "6px solid transparent", borderRight: "6px solid transparent", borderTop: `7px solid ${on ? "#C2410C" : hot ? "#16181D" : "#FFFFFF"}` }}
-      />
+      {/* Pointer in the outline color, like a pin tip. */}
+      <span aria-hidden className="w-0 h-0" style={{ borderLeft: "6px solid transparent", borderRight: "6px solid transparent", borderTop: `7px solid ${ring}`, marginTop: ringWidth - 0.5 }} />
     </span>
   );
 }
