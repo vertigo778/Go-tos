@@ -30,6 +30,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <span>Ranked by the community, never by ads.</span>
             <Link href="/cities">Cities</Link>
             <Link href="/import">Import from Google Maps</Link>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
           </div>
         </footer>
       </body>
