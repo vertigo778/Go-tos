@@ -1,100 +1,194 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { APIProvider, AdvancedMarker, Map, useMap } from "@vis.gl/react-google-maps";
 import { MAPS_BROWSER_KEY, MAPS_MAP_ID } from "@/lib/env";
+import { usePlacePhoto } from "@/components/use-place-photo";
 
-export type MapPin = { id: string; rank: number; name: string; lat: number; lng: number; dim?: boolean };
+export type MapPin = {
+  id: string;
+  rank: number;
+  name: string;
+  lat: number;
+  lng: number;
+  googlePlaceId?: string | null;
+  dim?: boolean;
+};
 
 /**
- * Map of a list's places. Google Maps JS when NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
- * is set (Places content must be shown on a Google map); otherwise a simple
- * projected sketch so local dev works without keys.
+ * Map of a list's places, filling its container. Google Maps JS when
+ * NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is set (Places content must be shown on a
+ * Google map); otherwise a simple projected sketch so local dev works without keys.
+ * Scroll wheel zooms (gestureHandling "greedy"), like Google Maps.
  */
 export function PlaceMap({
   pins,
   selected,
+  hovered,
   onSelect,
+  onHover,
   center,
-  height = 560,
 }: {
   pins: MapPin[];
   selected: string | null;
+  hovered?: string | null;
   onSelect: (id: string) => void;
+  onHover?: (id: string | null) => void;
   center: { lat: number; lng: number };
-  height?: number;
 }) {
-  const sel = pins.find((p) => p.id === selected);
+  // Mouse users get Google Maps-style scroll-wheel zoom; on touch screens one
+  // finger keeps scrolling the page and two fingers move the map.
+  const finePointer = useSyncExternalStore(
+    subscribePointer,
+    () => window.matchMedia("(pointer: fine)").matches,
+    () => true,
+  );
   return (
-    <div className="relative rounded-2xl overflow-hidden border border-[#E1E3DC] bg-map" style={{ height }}>
+    <div className="relative w-full h-full bg-map">
       {MAPS_BROWSER_KEY ? (
         <APIProvider apiKey={MAPS_BROWSER_KEY}>
           <Map
             mapId={MAPS_MAP_ID}
             defaultCenter={center}
             defaultZoom={11}
-            gestureHandling="cooperative"
+            gestureHandling={finePointer ? "greedy" : "cooperative"}
             disableDefaultUI
             zoomControl
+            fullscreenControl
+            clickableIcons={false}
             style={{ width: "100%", height: "100%" }}
           >
             <FitBounds pins={pins} />
-            {pins.map((p) => (
-              <AdvancedMarker key={p.id} position={{ lat: p.lat, lng: p.lng }} onClick={() => onSelect(p.id)} title={p.name} zIndex={p.id === selected ? 2 : 1}>
-                <PinBadge rank={p.rank} on={p.id === selected} dim={p.dim} />
-              </AdvancedMarker>
-            ))}
+            <PanTo pins={pins} selected={selected} />
+            {pins.map((p) => {
+              const on = p.id === selected;
+              const hot = on || p.id === hovered;
+              return (
+                <AdvancedMarker
+                  key={p.id}
+                  position={{ lat: p.lat, lng: p.lng }}
+                  onClick={() => onSelect(p.id)}
+                  onMouseEnter={() => onHover?.(p.id)}
+                  onMouseLeave={() => onHover?.(null)}
+                  title={p.name}
+                  zIndex={on ? 1000 : hot ? 999 : pins.length - p.rank}
+                >
+                  <PlacePin pin={p} on={on} hot={hot} />
+                </AdvancedMarker>
+              );
+            })}
           </Map>
         </APIProvider>
       ) : (
-        <SketchMap pins={pins} selected={selected} onSelect={onSelect} />
-      )}
-      {sel && (
-        <div className="absolute left-3 bottom-3 bg-paper rounded-[10px] px-3.5 py-2.5 text-sm font-semibold shadow">
-          {sel.rank}. {sel.name}
-        </div>
+        <SketchMap pins={pins} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
       )}
     </div>
   );
 }
 
-function PinBadge({ rank, on, dim }: { rank: number; on: boolean; dim?: boolean }) {
-  const size = on ? 44 : 32;
+function subscribePointer(cb: () => void) {
+  const mq = window.matchMedia("(pointer: fine)");
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+
+/** Photo + name pill with a pointer, like a Google Maps place label. */
+export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: boolean }) {
+  const photo = usePlacePhoto(pin.googlePlaceId);
+  const ring = on ? "#C2410C" : hot ? "#16181D" : "#FFFFFF";
   return (
     <span
-      className="rounded-full border-2 border-white text-white font-bold text-sm flex items-center justify-center shadow-md"
-      style={{ width: size, height: size, background: on ? "#C2410C" : dim ? "#B8B4AA" : "#16181D" }}
+      className="flex flex-col items-center"
+      style={{ opacity: pin.dim && !hot ? 0.6 : 1, transition: "transform 120ms" }}
     >
-      {rank}
+      <span
+        className="flex items-center gap-1.5 rounded-full bg-white shadow-md pr-3 pl-1 py-1"
+        style={{ boxShadow: `0 0 0 2px ${ring}, 0 2px 6px rgba(0,0,0,.25)`, transform: hot ? "scale(1.08)" : undefined }}
+      >
+        <span
+          className="relative shrink-0 rounded-full overflow-hidden flex items-center justify-center text-white text-xs font-bold"
+          style={{ width: 30, height: 30, background: on ? "#C2410C" : "#16181D" }}
+        >
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- short-lived Google photo URL
+            <img src={photo.uri} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+          ) : (
+            pin.rank
+          )}
+          {photo && (
+            <span
+              className="absolute -bottom-0.5 -right-0.5 rounded-full text-[9px] leading-none font-bold text-white px-1 py-0.5"
+              style={{ background: on ? "#C2410C" : "#16181D" }}
+            >
+              {pin.rank}
+            </span>
+          )}
+        </span>
+        <span className="text-[13px] font-semibold text-[#16181D] whitespace-nowrap max-w-[160px] truncate">{pin.name}</span>
+      </span>
+      <span
+        aria-hidden
+        className="w-0 h-0"
+        style={{ borderLeft: "6px solid transparent", borderRight: "6px solid transparent", borderTop: `7px solid ${on ? "#C2410C" : hot ? "#16181D" : "#FFFFFF"}` }}
+      />
     </span>
   );
 }
 
 function FitBounds({ pins }: { pins: MapPin[] }) {
   const map = useMap();
+  const key = pins.map((p) => p.id).join(",");
   useEffect(() => {
     if (!map || pins.length === 0 || typeof google === "undefined") return;
     if (pins.length === 1) {
       map.setCenter({ lat: pins[0].lat, lng: pins[0].lng });
-      map.setZoom(14);
+      map.setZoom(15);
       return;
     }
     const b = new google.maps.LatLngBounds();
     pins.forEach((p) => b.extend({ lat: p.lat, lng: p.lng }));
-    map.fitBounds(b, 48);
-  }, [map, pins]);
+    map.fitBounds(b, { top: 80, bottom: 40, left: 60, right: 60 });
+    // Only refit when the set of places changes, not on every selection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, key]);
+  return null;
+}
+
+/** Keep the selected place in view without changing the user's zoom. */
+function PanTo({ pins, selected }: { pins: MapPin[]; selected: string | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!map || !selected || typeof google === "undefined") return;
+    const p = pins.find((x) => x.id === selected);
+    if (!p) return;
+    const bounds = map.getBounds();
+    if (bounds && !bounds.contains({ lat: p.lat, lng: p.lng })) map.panTo({ lat: p.lat, lng: p.lng });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, selected]);
   return null;
 }
 
 /** Equirectangular sketch with padding; good enough to see the spread of a list. */
-function SketchMap({ pins, selected, onSelect }: { pins: MapPin[]; selected: string | null; onSelect: (id: string) => void }) {
+function SketchMap({
+  pins,
+  selected,
+  hovered,
+  onSelect,
+  onHover,
+}: {
+  pins: MapPin[];
+  selected: string | null;
+  hovered?: string | null;
+  onSelect: (id: string) => void;
+  onHover?: (id: string | null) => void;
+}) {
   const lats = pins.map((p) => p.lat);
   const lngs = pins.map((p) => p.lng);
   const [minLat, maxLat] = [Math.min(...lats), Math.max(...lats)];
   const [minLng, maxLng] = [Math.min(...lngs), Math.max(...lngs)];
   const pos = (p: MapPin) => ({
-    left: `${maxLng === minLng ? 50 : 10 + ((p.lng - minLng) / (maxLng - minLng)) * 80}%`,
-    top: `${maxLat === minLat ? 50 : 10 + ((maxLat - p.lat) / (maxLat - minLat)) * 80}%`,
+    left: `${maxLng === minLng ? 50 : 12 + ((p.lng - minLng) / (maxLng - minLng)) * 76}%`,
+    top: `${maxLat === minLat ? 50 : 14 + ((maxLat - p.lat) / (maxLat - minLat)) * 76}%`,
   });
   return (
     <>
@@ -106,11 +200,13 @@ function SketchMap({ pins, selected, onSelect }: { pins: MapPin[]; selected: str
         <button
           key={p.id}
           onClick={() => onSelect(p.id)}
+          onMouseEnter={() => onHover?.(p.id)}
+          onMouseLeave={() => onHover?.(null)}
           aria-label={p.name}
-          className="absolute -translate-x-1/2 -translate-y-1/2"
-          style={{ ...pos(p), zIndex: p.id === selected ? 2 : 1 }}
+          className="absolute -translate-x-1/2 -translate-y-full"
+          style={{ ...pos(p), zIndex: p.id === selected ? 1000 : p.id === hovered ? 999 : pins.length - p.rank }}
         >
-          <PinBadge rank={p.rank} on={p.id === selected} dim={p.dim} />
+          <PlacePin pin={p} on={p.id === selected} hot={p.id === selected || p.id === hovered} />
         </button>
       ))}
       <span className="absolute right-3 top-3 text-[11px] text-muted bg-paper/80 rounded px-2 py-1">Map preview (no Maps key set)</span>

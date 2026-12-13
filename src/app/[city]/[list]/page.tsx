@@ -59,9 +59,8 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
     })),
   };
 
-  return (
-    <main className="mx-auto max-w-[1200px] px-6 pt-8 pb-16">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+  const header = (
+    <>
       <div className="text-sm text-muted mb-3">
         <Link href={`/${city.slug}`} className="text-muted">{city.name}</Link>
         {list.tags[0] && <> / {list.tags[0]}</>}
@@ -71,16 +70,14 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
           This list is a private draft. <Link href={`/lists/${list.id}/edit`} className="font-semibold text-accent">Edit and publish it</Link>
         </div>
       )}
-      <div className="max-w-[760px]">
-        <h1 className="font-display text-4xl md:text-[44px] leading-[1.1] tracking-tight font-bold mb-4">{list.title}</h1>
-        {list.description && <p className="text-[17px] leading-relaxed text-ink-2 mb-5 max-w-[680px]">{list.description}</p>}
-        {d.copiedFrom && (
-          <p className="text-sm text-muted mb-4">
-            Remixed from <Link href={`/${d.copiedFrom.city_slug}/${d.copiedFrom.slug}`} className="underline">{d.copiedFrom.title}</Link>
-          </p>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-3 mb-7">
+      <h1 className="font-display text-[34px] md:text-[40px] leading-[1.1] tracking-tight font-bold mb-3">{list.title}</h1>
+      {list.description && <p className="text-[16px] leading-relaxed text-ink-2 mb-4">{list.description}</p>}
+      {d.copiedFrom && (
+        <p className="text-sm text-muted mb-4">
+          Remixed from <Link href={`/${d.copiedFrom.city_slug}/${d.copiedFrom.slug}`} className="underline">{d.copiedFrom.title}</Link>
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
         <Link href={`/u/${owner.username}`} className="flex items-center gap-2.5">
           <Avatar name={owner.display_name} url={owner.avatar_url} seed={owner.id} />
           <span className="flex flex-col">
@@ -91,7 +88,8 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
           </span>
         </Link>
         {!isOwner && <FollowButton profileId={owner.id} initial={vs.followsOwner} />}
-        <span className="flex-1" />
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5 mb-2">
         <VoteControl kind="list" id={list.id} score={list.score} initial={vs.listVote} />
         <SaveButton listId={list.id} initial={vs.saved} cityName={city.name} />
         <CopyButton listId={list.id} signedIn={!!viewer} />
@@ -102,7 +100,7 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
         )}
       </div>
       {list.tags.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-2">
+        <div className="flex flex-wrap gap-2 mt-3">
           {list.tags.map((t) => (
             <Link key={t} href={`/${city.slug}?tag=${encodeURIComponent(t)}`} className="text-[13px] font-semibold px-3 py-1.5 rounded-full bg-sand">
               {t}
@@ -110,25 +108,28 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
           ))}
         </div>
       )}
-      <ListBody
-        entries={entries}
-        entryVotes={vs.entryVotes}
-        center={{ lat: city.lat, lng: city.lng }}
-        aside={
-          survival != null && (
-            <div className="mt-4 p-5 rounded-2xl border border-line">
-              <div className="text-[13px] text-muted mb-1">Survival rate</div>
-              <div className="font-display text-[28px] font-bold">{survival}%</div>
-              <p className="mt-1.5 text-sm leading-normal text-ink-2">
-                of {owner.display_name.split(" ")[0]}&apos;s picks across {stats.list_count} {stats.list_count === 1 ? "list" : "lists"} have held up under community votes.
-              </p>
-            </div>
-          )
-        }
-      />
-      <div className="max-w-[760px]">
-        <Comments listId={list.id} listOwnerId={owner.id} comments={comments} viewer={viewer?.profile ?? null} />
-      </div>
+    </>
+  );
+
+  const footer = (
+    <>
+      {survival != null && (
+        <div className="mt-8 p-5 rounded-2xl border border-line">
+          <div className="text-[13px] text-muted mb-1">Survival rate</div>
+          <div className="font-display text-[28px] font-bold">{survival}%</div>
+          <p className="mt-1.5 text-sm leading-normal text-ink-2">
+            of {owner.display_name.split(" ")[0]}&apos;s picks across {stats.list_count} {stats.list_count === 1 ? "list" : "lists"} have held up under community votes.
+          </p>
+        </div>
+      )}
+      <Comments listId={list.id} listOwnerId={owner.id} comments={comments} viewer={viewer?.profile ?? null} />
+    </>
+  );
+
+  return (
+    <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <ListBody entries={entries} entryVotes={vs.entryVotes} center={{ lat: city.lat, lng: city.lng }} header={header} footer={footer} />
     </main>
   );
 }

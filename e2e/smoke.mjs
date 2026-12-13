@@ -107,7 +107,7 @@ try {
 
   await page.getByRole("link", { name: "View list" }).click();
   await page.getByRole("heading", { name: "Coffee and a view" }).waitFor();
-  const names = await page.locator("ol li .text-\\[19px\\]").allInnerTexts();
+  const names = await page.locator("ol li [data-place-name]").allInnerTexts();
   if (names[0] !== "Griffith Observatory") throw new Error(`order after move: ${names.join(", ")}`);
   await shot("05-my-list");
   step("published list page shows new order");

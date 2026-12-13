@@ -155,3 +155,26 @@ export async function searchText(
   const first = data.places?.[0];
   return first ? toDetails(first) : null;
 }
+
+export type PlacePhoto = { uri: string; author: string | null; authorUri: string | null };
+
+/**
+ * First Google photo for a place, as a short-lived photoUri plus the author
+ * attribution Google requires us to show. Photo names expire, so they are
+ * never stored; callers may only cache the result briefly.
+ */
+export async function placePhoto(googlePlaceId: string, maxWidthPx = 400): Promise<PlacePhoto | null> {
+  const place = await call<{ photos?: { name: string; authorAttributions?: { displayName?: string; uri?: string }[] }[] }>(
+    `/places/${encodeURIComponent(googlePlaceId)}`,
+    { method: "GET", fieldMask: "photos" },
+  );
+  const photo = place.photos?.[0];
+  if (!photo) return null;
+  const media = await call<{ photoUri?: string }>(
+    `/${photo.name}/media?maxWidthPx=${maxWidthPx}&skipHttpRedirect=true`,
+    { method: "GET" },
+  );
+  if (!media.photoUri) return null;
+  const a = photo.authorAttributions?.[0];
+  return { uri: media.photoUri, author: a?.displayName ?? null, authorUri: a?.uri ?? null };
+}
