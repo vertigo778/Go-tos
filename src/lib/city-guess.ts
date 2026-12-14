@@ -13,6 +13,10 @@ const ALIASES: Record<string, string[]> = {
   honolulu: ["honolulu", "oahu", "waikiki"],
 };
 
+export function cityAliases(slug: string): string[] {
+  return ALIASES[slug] ?? [];
+}
+
 function words(s: string): string {
   return ` ${s
     .normalize("NFKD")

@@ -3,6 +3,7 @@ import { coordsFromUrl, listNameFromFilename, parseCsv, parseTakeoutCsv } from "
 import { listSlug, slugify } from "@/lib/slug";
 import { initials, placeMeta, survivalRate, timeAgo } from "@/lib/format";
 import { hotRank } from "@/lib/rank";
+import { parseSearch } from "@/lib/search-query";
 
 describe("parseCsv", () => {
   it("handles quotes, doubled quotes, commas and newlines in fields", () => {
@@ -197,5 +198,26 @@ describe("builtInListFor", () => {
     expect(builtInListFor("Want to go.csv")).toBe("want_to_go");
     expect(builtInListFor("Want to go in Chicago.csv")).toBeNull();
     expect(builtInListFor("Tacos.csv")).toBeNull();
+  });
+});
+
+describe("parseSearch", () => {
+  const cities = [
+    { id: "la", slug: "los-angeles", name: "Los Angeles", is_multi: false },
+    { id: "ny", slug: "new-york", name: "New York", is_multi: false },
+    { id: "many", slug: "many", name: "Many cities", is_multi: true },
+  ] as unknown as import("@/lib/types").City[];
+  it("pulls the city out and keeps topic words", () => {
+    const r = parseSearch("brunch los angeles", cities);
+    expect(r.city?.id).toBe("la");
+    expect(r.words).toEqual(["brunch"]);
+  });
+  it("understands nicknames, drops filler and trims plurals", () => {
+    const r = parseSearch("Best tacos in LA", cities);
+    expect(r.city?.id).toBe("la");
+    expect(r.words).toEqual(["taco"]);
+  });
+  it("works without a city", () => {
+    expect(parseSearch("coffee shops", cities)).toEqual({ city: null, words: ["coffee", "shop"] });
   });
 });

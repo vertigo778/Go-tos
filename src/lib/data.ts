@@ -1,4 +1,5 @@
 import "server-only";
+import { parseSearch } from "@/lib/search-query";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { hotRank } from "@/lib/rank";
@@ -313,23 +314,24 @@ export async function getSavedListIds(userId: string): Promise<string[]> {
 export async function searchAll(q: string) {
   const supabase = await createClient();
   const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
-  const [lists, people, placesRes] = await Promise.all([
-    supabase.from("lists").select(LIST_CARD_SELECT).eq("is_public", true).ilike("title", like).order("score", { ascending: false }).limit(20),
+  const { city, words } = parseSearch(q, await getCities());
+  const placeQuery = words.join(" ") || q;
+  const [found, people, placesRes] = await Promise.all([
+    supabase.rpc("search_lists", { p_words: words, p_city: city?.id ?? null, p_limit: 30 }),
     supabase.from("profiles").select("*").or(`username.ilike.${like},display_name.ilike.${like}`).limit(12),
-    supabase.rpc("search_places", { p_query: q, p_limit: 12 }),
+    words.length ? supabase.rpc("search_places", { p_query: placeQuery, p_limit: 12 }) : Promise.resolve({ data: [] }),
   ]);
-  const places = (placesRes.data ?? []) as Place[];
+  const ids = ((found.data ?? []) as { id: string }[]).map((r) => r.id);
+  const cards = ids.length ? await getListCards({ ids, limit: ids.length }) : [];
+  const order = new Map(ids.map((id, i) => [id, i]));
+  const lists = cards.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  const places = ((placesRes.data ?? []) as (Place & { city_id: string | null })[]).filter((p) => !city || p.city_id === city.id);
   // Lists that contain the matching places.
   let placeLists: ListCard[] = [];
   if (places.length) {
     const { data } = await supabase.from("list_entries").select("list_id").in("place_id", places.map((p) => p.id)).limit(50);
-    const ids = [...new Set((data ?? []).map((r) => r.list_id as string))];
-    if (ids.length) placeLists = await getListCards({ ids, limit: 20 });
+    const pids = [...new Set((data ?? []).map((r) => r.list_id as string))].filter((id) => !order.has(id));
+    if (pids.length) placeLists = await getListCards({ ids: pids, limit: 20 });
   }
-  return {
-    lists: ((lists.data ?? []) as unknown as RawCard[]).map(toCard),
-    people: (people.data ?? []) as Profile[],
-    places,
-    placeLists,
-  };
+  return { lists, people: (people.data ?? []) as Profile[], places, placeLists, city };
 }
