@@ -6,7 +6,7 @@ import { NoteField } from "@/components/entry-editor";
 import { DownIcon, UpIcon } from "@/components/icons";
 import { PlaceMap, type MapPin } from "@/components/place-map";
 import { PlacePicker } from "@/components/place-picker";
-import { VoteControl } from "@/components/social-buttons";
+import { PlaceSaveButtons, VoteControl } from "@/components/social-buttons";
 import { usePlaceExtras } from "@/components/use-place-photo";
 import { priceLabel } from "@/lib/format";
 import type { Entry } from "@/lib/types";
@@ -23,8 +23,11 @@ export function ListBody({
   header,
   footer,
   owner,
+  myPlaces,
 }: {
   entries: Entry[];
+  /** Viewer's Favorites / Want to Go place ids; null when signed out. */
+  myPlaces: { favorites: string[]; want_to_go: string[] } | null;
   entryVotes: Record<string, -1 | 1>;
   center: { lat: number; lng: number };
   header: ReactNode;
@@ -111,6 +114,8 @@ export function ListBody({
       on={e.id === selected}
       hot={e.id === hovered}
       vote={entryVotes[e.id] ?? 0}
+      saved={{ favorites: !!myPlaces?.favorites.includes(e.place.id), want_to_go: !!myPlaces?.want_to_go.includes(e.place.id) }}
+      signedIn={!!myPlaces}
       onSelect={() => setSelected(e.id)}
       onHover={(h) => setHovered(h ? e.id : null)}
       edit={
@@ -131,7 +136,7 @@ export function ListBody({
     <div className="grid [grid-template-areas:'head'_'map'_'list'] lg:[grid-template-areas:'head_map'_'list_map'] lg:grid-cols-[minmax(420px,560px)_1fr] lg:grid-rows-[auto_1fr]">
       <div className="[grid-area:head] px-6 pt-8 pb-6 lg:pb-0 lg:pl-8 lg:pr-6">{header}</div>
 
-      <div className="[grid-area:map] relative h-[50vh] lg:h-[100dvh] lg:sticky lg:top-0 lg:self-start border-y lg:border-y-0 lg:border-l border-line">
+      <div className="[grid-area:map] relative h-[50vh] lg:h-[calc(100dvh-var(--header-h))] lg:sticky lg:top-[var(--header-h)] lg:self-start border-y lg:border-y-0 lg:border-l border-line">
         {owner && (
           <div className="absolute z-10 top-3 left-3 right-14 max-w-[400px]">
             <PlacePicker
@@ -193,6 +198,8 @@ function EntryRow({
   on,
   hot,
   vote,
+  saved,
+  signedIn,
   onSelect,
   onHover,
   edit,
@@ -202,6 +209,8 @@ function EntryRow({
   on: boolean;
   hot: boolean;
   vote: -1 | 0 | 1;
+  saved: { favorites: boolean; want_to_go: boolean };
+  signedIn: boolean;
   onSelect: () => void;
   onHover: (h: boolean) => void;
   edit?: { canMove: boolean; first: boolean; last: boolean; onMove: (d: -1 | 1) => void; onRemove: () => void };
@@ -269,6 +278,9 @@ function EntryRow({
             <div className="mt-2 text-[13px] font-semibold text-accent">{keeperPct}% say it&apos;s a keeper</div>
           )
         )}
+        <div className="mt-2.5">
+          <PlaceSaveButtons placeId={e.place.id} placeName={e.place.name} initial={saved} signedIn={signedIn} />
+        </div>
         {photo?.author && (
           <div className="text-[11px] text-faint mt-1.5">
             Photo:{" "}

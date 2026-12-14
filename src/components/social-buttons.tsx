@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { copyList, setFollow, setSaved, voteEntry, voteList, type ActionResult } from "@/app/actions";
+import { copyList, setFollow, setSaved, toggleDefaultList, voteEntry, voteList, type ActionResult } from "@/app/actions";
 import { BookmarkIcon, CopyIcon, DownIcon, UpIcon } from "@/components/icons";
 
 function useAuthAware() {
@@ -156,6 +156,60 @@ export function CopyButton({ listId, signedIn }: { listId: string; signedIn: boo
       <CopyIcon />
       {pending ? "Remixing…" : "Remix it"}
     </button>
+  );
+}
+
+/** Heart (Favorites) and flag (Want to Go) toggles for one place, like Google Maps' save. */
+export function PlaceSaveButtons({
+  placeId,
+  placeName,
+  initial,
+  signedIn,
+}: {
+  placeId: string;
+  placeName: string;
+  initial: { favorites: boolean; want_to_go: boolean };
+  signedIn: boolean;
+}) {
+  const [on, setOn] = useState(initial);
+  const [, start] = useTransition();
+  const router = useRouter();
+  const path = usePathname();
+  const toggle = (kind: "favorites" | "want_to_go") => {
+    if (!signedIn) return router.push(`/login?next=${encodeURIComponent(path)}`);
+    const prev = on[kind];
+    setOn((o) => ({ ...o, [kind]: !prev }));
+    start(async () => {
+      const res = await toggleDefaultList(placeId, kind);
+      if (res.error) {
+        setOn((o) => ({ ...o, [kind]: prev }));
+        alertSoft(res.error);
+      } else {
+        alertSoft(`${res.on ? "Added to" : "Removed from"} ${kind === "favorites" ? "Favorites" : "Want to Go"}`);
+      }
+    });
+  };
+  const btn = (active: boolean, color: string) =>
+    `h-8 px-2.5 rounded-full border text-[13px] font-semibold inline-flex items-center gap-1 ${active ? color : "border-line bg-paper text-muted hover:text-ink hover:border-line-2"}`;
+  return (
+    <div className="flex gap-1.5">
+      <button
+        aria-pressed={on.favorites}
+        aria-label={`${on.favorites ? "Remove" : "Add"} ${placeName} ${on.favorites ? "from" : "to"} Favorites`}
+        onClick={() => toggle("favorites")}
+        className={btn(on.favorites, "border-heat-soft bg-heat-soft text-heat")}
+      >
+        <span aria-hidden>{on.favorites ? "♥" : "♡"}</span> Favorite
+      </button>
+      <button
+        aria-pressed={on.want_to_go}
+        aria-label={`${on.want_to_go ? "Remove" : "Add"} ${placeName} ${on.want_to_go ? "from" : "to"} Want to Go`}
+        onClick={() => toggle("want_to_go")}
+        className={btn(on.want_to_go, "border-accent-line bg-accent-soft text-accent-ink")}
+      >
+        <span aria-hidden>⚑</span> Want to go
+      </button>
+    </div>
   );
 }
 

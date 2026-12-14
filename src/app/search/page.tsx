@@ -13,7 +13,17 @@ export default async function SearchPage(props: PageProps<"/search">) {
     return (
       <main className="mx-auto max-w-[1200px] px-6 pt-10 pb-16">
         <h1 className="font-display text-4xl font-bold mb-4">Search</h1>
-        <p className="text-muted">Search for lists, places or people from the bar at the top.</p>
+        <form action="/search" className="flex gap-2 max-w-[560px]">
+          <input
+            type="search"
+            name="q"
+            autoFocus
+            placeholder="Lists, places, people"
+            aria-label="Search"
+            className="flex-1 h-12 px-4 rounded-full border border-line-2 bg-paper outline-none focus:border-ink"
+          />
+          <button className="h-12 px-5 rounded-full bg-accent text-white font-semibold">Search</button>
+        </form>
       </main>
     );
   }

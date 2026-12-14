@@ -141,6 +141,7 @@ const ListFields = z.object({
   description: z.string().trim().max(1000).optional().default(""),
   city_id: Uuid,
   category: z.enum(["food", "lodging", "things_to_do", "nightlife", "shopping", "mixed"]).default("mixed"),
+  visibility: z.enum(["public", "private"]).optional(),
   tags: z
     .string()
     .optional()
@@ -166,6 +167,7 @@ export async function createList(_prev: ActionResult, form: FormData): Promise<A
       tags: parsed.data.tags,
       category: parsed.data.category,
       is_public: false,
+      publish_when_ready: parsed.data.visibility === "public",
     })
     .select("id")
     .single();
@@ -225,10 +227,49 @@ export async function setPublished(listId: string, isPublic: boolean): Promise<A
   const supabase = await createClient();
   const { data: list } = await supabase.from("lists").select("entry_count").eq("id", listId).single();
   if (isPublic && (list?.entry_count ?? 0) < 3) return { error: "Add at least 3 places before publishing" };
-  const { error } = await supabase.from("lists").update({ is_public: isPublic }).eq("id", listId);
+  const { error } = await supabase
+    .from("lists")
+    .update(isPublic ? { is_public: true } : { is_public: false, publish_when_ready: false })
+    .eq("id", listId);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   return {};
+}
+
+/** Lists made as Public go live once they reach 3 places. */
+async function publishIfReady(listId: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("lists").select("entry_count, is_public, publish_when_ready").eq("id", listId).single();
+  if (data && data.publish_when_ready && !data.is_public && data.entry_count >= 3) {
+    await supabase.from("lists").update({ is_public: true, publish_when_ready: false }).eq("id", listId);
+    revalidatePath("/", "layout");
+  }
+}
+
+/**
+ * Add or remove a place on the member's built-in Favorites / Want to Go list.
+ * Returns whether the place is on the list afterwards.
+ */
+export async function toggleDefaultList(placeId: string, kind: "favorites" | "want_to_go"): Promise<ActionResult & { on?: boolean }> {
+  const viewer = await requireViewer();
+  if (!isUuid(placeId) || (kind !== "favorites" && kind !== "want_to_go")) return { error: "Invalid request" };
+  const supabase = await createClient();
+  const { data: list } = await supabase.from("lists").select("id, entry_count").eq("owner_id", viewer.id).eq("kind", kind).maybeSingle();
+  if (!list) return { error: "That list is missing. Try again in a moment." };
+  const { data: existing } = await supabase.from("list_entries").select("id").eq("list_id", list.id).eq("place_id", placeId).maybeSingle();
+  if (existing) {
+    const { error } = await supabase.from("list_entries").delete().eq("id", existing.id);
+    if (error) return { error: error.message };
+    revalidateList(list.id);
+    revalidatePath("/me");
+    return { on: false };
+  }
+  if (list.entry_count >= 100) return { error: "That list is full (100 places)" };
+  const { error } = await supabase.from("list_entries").insert({ list_id: list.id, place_id: placeId, position: await nextPosition(list.id) });
+  if (error) return { error: error.message };
+  revalidateList(list.id);
+  revalidatePath("/me");
+  return { on: true };
 }
 
 export async function deleteList(listId: string): Promise<ActionResult> {
@@ -242,6 +283,13 @@ export async function deleteList(listId: string): Promise<ActionResult> {
 // ---------------------------------------------------------------------------
 // Places and entries
 // ---------------------------------------------------------------------------
+
+/** Owner chose Public: publish now if it has enough places, or once it does. */
+async function markPublic(listId: string) {
+  const supabase = await createClient();
+  await supabase.from("lists").update({ publish_when_ready: true }).eq("id", listId);
+  await publishIfReady(listId);
+}
 
 function formCategory(form: FormData) {
   const c = form.get("category");
@@ -296,7 +344,11 @@ export async function addEntry(
 ): Promise<ActionResult & { entryId?: string }> {
   await requireViewer();
   const supabase = await createClient();
-  const { data: list } = await supabase.from("lists").select("id, city_id, entry_count").eq("id", listId).single();
+  const { data: list } = await supabase
+    .from("lists")
+    .select("id, city_id, entry_count, is_public, publish_when_ready")
+    .eq("id", listId)
+    .single();
   if (!list) return { error: "List not found" };
   if (list.entry_count >= 100) return { error: "Lists max out at 100 places" };
   try {
@@ -320,6 +372,7 @@ export async function addEntry(
       if (error.code === "23505") return { error: "That place is already on this list" };
       return { error: error.message };
     }
+    await publishIfReady(listId);
     revalidateList(listId);
     return { entryId: entry.id as string };
   } catch (e) {
@@ -474,6 +527,7 @@ export async function importTakeout(_prev: ImportResult, form: FormData): Promis
       await supabase.from("list_entries").insert({ list_id: list.id, place_id: placeId, position, note: batch[j].note || null });
     }
   }
+  if (form.get("visibility") === "public") await markPublic(list.id);
   revalidatePath(`/u/${viewer.profile.username}`);
   return { listId: list.id, matched: position, unmatched, cityName: city.name };
 }
@@ -566,6 +620,7 @@ export async function importFromUrl(_prev: ImportResult, form: FormData): Promis
     await supabase.from("lists").delete().eq("id", list.id);
     return { error: "We found names on that page but couldn't match any of them to real places in " + city.name + "." };
   }
+  if (form.get("visibility") === "public") await markPublic(list.id);
   revalidatePath(`/u/${viewer.profile.username}`);
   return { listId: list.id, matched: position, unmatched };
 }

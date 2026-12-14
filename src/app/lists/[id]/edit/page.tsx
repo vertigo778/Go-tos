@@ -58,7 +58,7 @@ export default async function EditListPage(props: PageProps<"/lists/[id]/edit">)
           </div>
         </section>
         <aside className="min-w-0 flex flex-col gap-8" style={{ flex: "1 1 340px" }}>
-          <PublishControls listId={list.id} isPublic={list.is_public} entryCount={entries.length} />
+          <PublishControls listId={list.id} isPublic={list.is_public} entryCount={entries.length} deletable={!list.kind} />
           <ListFields
             action={updateList.bind(null, list.id)}
             cities={cities}

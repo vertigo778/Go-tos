@@ -174,6 +174,8 @@ export type ListDetail = {
     entryVotes: Record<string, -1 | 1>;
     saved: boolean;
     followsOwner: boolean;
+    /** Place ids on the viewer's built-in Favorites / Want to Go lists. */
+    myPlaces: { favorites: string[]; want_to_go: string[] };
   };
 };
 
@@ -221,15 +223,27 @@ async function loadListDetail(list: ListRow): Promise<ListDetail | null> {
   const entryVotes: Record<string, -1 | 1> = {};
   let saved = false;
   let followsOwner = false;
+  const myPlaces: { favorites: string[]; want_to_go: string[] } = { favorites: [], want_to_go: [] };
   if (viewer) {
-    const [lv, ev, sv, fv] = await Promise.all([
+    const [lv, ev, sv, fv, mp] = await Promise.all([
       supabase.from("list_votes").select("value").eq("list_id", list.id).eq("user_id", viewer.id).maybeSingle(),
       entries.length
         ? supabase.from("entry_votes").select("entry_id, value").eq("user_id", viewer.id).in("entry_id", entries.map((e) => e.id))
         : Promise.resolve({ data: [] as { entry_id: string; value: number }[] }),
       supabase.from("saves").select("list_id").eq("list_id", list.id).eq("user_id", viewer.id).maybeSingle(),
       supabase.from("follows").select("followee_id").eq("follower_id", viewer.id).eq("followee_id", list.owner_id).maybeSingle(),
+      entries.length
+        ? supabase
+            .from("list_entries")
+            .select("place_id, list:lists!inner(kind, owner_id)")
+            .eq("list.owner_id", viewer.id)
+            .not("list.kind", "is", null)
+            .in("place_id", entries.map((e) => e.place.id))
+        : Promise.resolve({ data: [] }),
     ]);
+    for (const row of (mp.data ?? []) as unknown as { place_id: string; list: { kind: "favorites" | "want_to_go" } }[]) {
+      myPlaces[row.list.kind]?.push(row.place_id);
+    }
     listVote = (lv.data?.value ?? 0) as -1 | 0 | 1;
     for (const v of ev.data ?? []) entryVotes[v.entry_id] = v.value as -1 | 1;
     saved = !!sv.data;
@@ -244,7 +258,7 @@ async function loadListDetail(list: ListRow): Promise<ListDetail | null> {
     entries,
     comments: (commentsRes.data ?? []) as unknown as Comment[],
     copiedFrom: cp ? { slug: cp.slug, title: cp.title, city_slug: cp.city?.slug ?? "" } : null,
-    viewer: { listVote, entryVotes, saved, followsOwner },
+    viewer: { listVote, entryVotes, saved, followsOwner, myPlaces },
   };
 }
 

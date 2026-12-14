@@ -8,12 +8,15 @@ export function PublishControls({
   isPublic,
   entryCount,
   compact = false,
+  deletable = true,
 }: {
   listId: string;
   isPublic: boolean;
   entryCount: number;
   /** Just the publish button, for the list page banner. */
   compact?: boolean;
+  /** Built-in lists (Favorites, Want to Go) can't be deleted. */
+  deletable?: boolean;
 }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +36,7 @@ export function PublishControls({
         {isPublic ? "Unpublish (make private)" : entryCount < 3 ? `Publish (add ${3 - entryCount} more)` : "Publish list"}
       </button>
       {error && <p role="alert" className="text-accent text-sm">{error}</p>}
-      {compact ? null : confirming ? (
+      {compact || !deletable ? null : confirming ? (
         <div className="flex gap-2 items-center text-sm">
           <span>Delete this list for good?</span>
           <button className="font-semibold text-accent" onClick={() => start(async () => void (await deleteList(listId)))}>Delete</button>

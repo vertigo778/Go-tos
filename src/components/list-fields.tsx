@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import type { ActionResult } from "@/app/actions";
 import type { Category, City } from "@/lib/types";
 import { CategoryField } from "@/components/category-field";
+import { VisibilityField } from "@/components/visibility-field";
 import { defaultCity } from "@/lib/city-guess";
 
 const input = "h-12 px-4 rounded-xl border border-line-2 outline-none focus:border-ink w-full";
@@ -44,6 +45,7 @@ export function ListFields({
         <input name="tags" defaultValue={defaults?.tags.join(", ")} placeholder="Tacos, Street food, Under $20" className={input} />
         <span className="text-xs text-muted">Up to 6, separated by commas. The first one shows on cards.</span>
       </label>
+      {!defaults && <VisibilityField />}
       <button disabled={pending} className="h-12 rounded-full bg-accent text-white font-semibold">{pending ? "Saving…" : submitLabel}</button>
       {state.error && <p role="alert" className="text-accent text-sm">{state.error}</p>}
     </form>

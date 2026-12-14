@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import { importFromUrl, importTakeout, type ImportResult } from "@/app/actions";
 import type { City } from "@/lib/types";
 import { CategoryField } from "@/components/category-field";
+import { VisibilityField } from "@/components/visibility-field";
 import { defaultCity } from "@/lib/city-guess";
 
 const input = "h-12 px-4 rounded-xl border border-line-2 bg-paper outline-none focus:border-ink w-full";
@@ -70,8 +71,9 @@ export function LinkImportForm({ cities }: { cities: City[] }) {
       <CityField cities={cities} />
       <CategoryField className={input} />
       <TitleField placeholder="Defaults to the page's title" />
+      <VisibilityField />
       <button disabled={pending} className="h-12 rounded-full bg-accent text-white font-semibold">
-        {pending ? "Reading the page and matching places… this can take a minute" : "Import as a private draft"}
+        {pending ? "Reading the page and matching places… this can take a minute" : "Import"}
       </button>
       {state.error && <p role="alert" className="text-heat text-sm">{state.error}</p>}
     </form>
@@ -97,6 +99,7 @@ export function ImportForm({ cities }: { cities: City[] }) {
       one.set("file", picked[i]);
       one.set("city_id", String(data.get("city_id")));
       one.set("category", String(data.get("category")));
+      one.set("visibility", String(data.get("visibility") ?? "private"));
       if (picked.length === 1 && data.get("title")) one.set("title", String(data.get("title")));
       let result: ImportResult;
       try {
@@ -121,7 +124,7 @@ export function ImportForm({ cities }: { cities: City[] }) {
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">Saved list CSVs</span>
           <input type="file" name="files" accept=".csv,text/csv" multiple required className="text-sm" />
-          <span className="text-xs text-muted">Pick as many as you like. Each file becomes its own private draft.</span>
+          <span className="text-xs text-muted">Pick as many as you like. Each file becomes its own list.</span>
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">City</span>
@@ -137,8 +140,9 @@ export function ImportForm({ cities }: { cities: City[] }) {
         </label>
         <CategoryField className={input} />
         <TitleField placeholder="Only used for a single file. Defaults to the file name" />
+        <VisibilityField />
         <button disabled={running} className="h-12 rounded-full bg-accent text-white font-semibold">
-          {running ? "Importing… keep this tab open" : "Import as private drafts"}
+          {running ? "Importing… keep this tab open" : "Import"}
         </button>
       </form>
       {files.length > 0 && (

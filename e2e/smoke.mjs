@@ -80,6 +80,21 @@ try {
   await shot("03b-dashboard");
   step("dashboard shows people you follow");
 
+  // Built-in Favorites / Want to Go lists, private by default.
+  await page.goto(`${BASE}/los-angeles/my-la-taco-go-tos-mk3f`);
+  await page.getByRole("button", { name: "Add Sonoratown to Favorites" }).click();
+  await page.getByRole("button", { name: "Remove Sonoratown from Favorites" }).waitFor();
+  await page.getByRole("button", { name: "Add Holbox to Want to Go" }).click();
+  await page.getByRole("button", { name: "Remove Holbox from Want to Go" }).waitFor();
+  await sleep(500);
+  await page.goto(`${BASE}/me`);
+  const yours = page.getByRole("region", { name: "Your places" });
+  await yours.getByText("1 place · Private").first().waitFor();
+  if ((await yours.getByText("1 place · Private").count()) !== 2) throw new Error("Favorites and Want to Go should each have 1 place");
+  await yours.getByRole("link", { name: /Favorites/ }).click();
+  await page.locator("ol li [data-place-name]", { hasText: "Sonoratown" }).waitFor();
+  step("Favorites and Want to Go exist for everyone, start private, and collect places");
+
   await page.goto(`${BASE}/`);
   await page.getByRole("heading", { name: "From Keepers you follow" }).waitFor();
   await page.getByText("My LA taco go-tos").first().waitFor();
@@ -90,6 +105,7 @@ try {
   await page.goto(`${BASE}/lists/new`);
   await page.getByLabel("Title").fill("Coffee and a view");
   await page.getByLabel("Tags").fill("Coffee, Views");
+  await page.getByRole("radio", { name: /Public/ }).check();
   await page.getByRole("button", { name: "Create and add places" }).click();
   await page.waitForURL(/\/lists\/[0-9a-f-]+\/edit/);
   const editUrl = page.url();
@@ -104,10 +120,11 @@ try {
   await page.getByText("Saved", { exact: true }).waitFor();
   await page.getByRole("button", { name: /Move Griffith Observatory up/ }).click();
   await sleep(800);
-  await page.getByRole("button", { name: "Publish list" }).click();
+  // Made as Public, so it went live on the third place.
+  await page.reload();
   await page.getByText("Published", { exact: true }).waitFor();
   await shot("04-editor");
-  step("notes, reorder and publish work");
+  step("notes and reorder work; a Public list goes live at 3 places");
 
   await page.getByRole("link", { name: "View list" }).click();
   await page.getByRole("heading", { name: "Coffee and a view" }).waitFor();
@@ -151,7 +168,7 @@ try {
   await page.goto(`${BASE}/import`);
   const gmaps = page.getByRole("region", { name: "From Google Maps" });
   await gmaps.locator("input[type=file]").setInputFiles([csvPath, csv2]);
-  await gmaps.getByRole("button", { name: /Import as private drafts/ }).click();
+  await gmaps.getByRole("button", { name: "Import", exact: true }).click();
   const progress = page.getByRole("list", { name: "Import progress" });
   await progress.getByText("Imported 2 places · Los Angeles · 1 not matched").waitFor();
   await progress.getByText(/Imported 0 places · Chicago/).waitFor();

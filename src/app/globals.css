@@ -28,6 +28,14 @@
   --font-display: var(--font-newsreader), Georgia, ui-serif, serif;
 }
 
+/* Height of the sticky top bar on wide screens (one row). */
+:root {
+  --header-h: 65px;
+}
+html {
+  scroll-padding-top: calc(var(--header-h) + 8px);
+}
+
 body {
   background: var(--color-bg);
   color: var(--color-ink);

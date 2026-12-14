@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getFollowingIds, getListCards, getProfileStats, getSavedListIds, getViewer } from "@/lib/data";
 import { Avatar } from "@/components/avatar";
 import { PlusIcon } from "@/components/icons";
-import { ListGrid } from "@/components/list-card";
+import { ListGrid, listHref } from "@/components/list-card";
 import { compact, survivalRate } from "@/lib/format";
 import type { Profile } from "@/lib/types";
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "My Go-Tos", robots: { index: false }
 
 const TABS = [
   ["lists", "My lists"],
-  ["drafts", "Drafts"],
+  ["drafts", "Private"],
   ["saved", "Saved"],
   ["following", "Following"],
 ] as const;
@@ -32,8 +32,11 @@ export default async function DashboardPage(props: PageProps<"/me">) {
     getFollowingIds(viewer.id),
     getProfileStats(viewer.id),
   ]);
-  const published = mine.filter((l) => l.is_public);
-  const drafts = mine.filter((l) => !l.is_public);
+  const builtIn = (["favorites", "want_to_go"] as const)
+    .map((k) => mine.find((l) => l.kind === k))
+    .filter((l): l is NonNullable<typeof l> => !!l);
+  const published = mine.filter((l) => l.is_public && !l.kind);
+  const drafts = mine.filter((l) => !l.is_public && !l.kind);
   const counts: Record<Tab, number> = {
     lists: published.length,
     drafts: drafts.length,
@@ -89,6 +92,28 @@ export default async function DashboardPage(props: PageProps<"/me">) {
         ))}
       </section>
 
+      {builtIn.length > 0 && (
+        <section aria-label="Your places" className="grid gap-3 mb-8" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+          {builtIn.map((l) => (
+            <Link
+              key={l.id}
+              href={listHref(l)}
+              className="flex items-center gap-4 p-4 rounded-[var(--radius-card)] border border-line bg-paper hover:shadow-[var(--shadow-card)] hover:text-ink"
+            >
+              <span className={`w-12 h-12 rounded-full flex items-center justify-center text-xl ${l.kind === "favorites" ? "bg-heat-soft text-heat" : "bg-accent-soft text-accent"}`} aria-hidden>
+                {l.kind === "favorites" ? "♥" : "⚑"}
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block font-display text-[22px] font-semibold leading-tight truncate">{l.title}</span>
+                <span className="block text-sm text-muted">
+                  {l.entry_count} {l.entry_count === 1 ? "place" : "places"} · {l.is_public ? "Public" : "Private"}
+                </span>
+              </span>
+            </Link>
+          ))}
+        </section>
+      )}
+
       <nav aria-label="Dashboard" className="flex gap-2 mb-6 overflow-x-auto">
         {TABS.map(([t, label]) => (
           <Link
@@ -109,7 +134,7 @@ export default async function DashboardPage(props: PageProps<"/me">) {
           empty={<>Nothing published yet. {drafts.length > 0 ? <Link href="/me?tab=drafts" className="underline">Finish a draft</Link> : <Link href="/lists/new" className="underline">Start with the city you know best</Link>}.</>}
         />
       )}
-      {tab === "drafts" && <ListGrid lists={drafts} showCity empty="No drafts. Lists you haven't published yet show up here." />}
+      {tab === "drafts" && <ListGrid lists={drafts} showCity empty="No private lists. Lists only you can see show up here." />}
       {tab === "saved" && <ListGrid lists={saved} showCity empty={<>No saved lists yet. Open any list and hit &ldquo;Save this list&rdquo;. It will wait for you here, ready for the trip.</>} />}
       {tab === "following" &&
         (following.length === 0 ? (

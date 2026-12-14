@@ -179,6 +179,7 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
         entries={entries} entryVotes={vs.entryVotes} center={{ lat: city.lat, lng: city.lng }} header={header}
         footer={footer}
         owner={isOwner ? { listId: list.id, cityId: city.id, cityName: city.name } : undefined}
+        myPlaces={viewer ? vs.myPlaces : null}
       />
     </main>
   );

@@ -18,7 +18,7 @@ export default async function ImportPage() {
         <h2 id="link-h" className="font-display text-[28px] font-semibold mb-2">From a link</h2>
         <p className="text-ink-2 mb-5">
           Paste a &ldquo;best of&rdquo; page, such as an Eater map or a blog&apos;s top picks. We take the place names, match them to
-          real places, and make a private draft that links back to the original. Their write-ups and photos stay on their site.
+          real places, and make a list that links back to the original. Their write-ups and photos stay on their site.
         </p>
         <LinkImportForm cities={cities} />
       </section>
@@ -33,7 +33,7 @@ export default async function ImportPage() {
           </li>
           <li>Create the export and download the zip when Google emails you.</li>
           <li>Unzip it. Each list is a CSV in <code className="bg-sand px-1 rounded">Takeout/Saved/</code>, such as &ldquo;Want to go.csv&rdquo;.</li>
-          <li>Upload one or all of them here. Each becomes a private draft you can edit before publishing.</li>
+          <li>Upload one or all of them here. Each becomes its own list you can edit before publishing.</li>
         </ol>
         <ImportForm cities={cities} />
       </section>

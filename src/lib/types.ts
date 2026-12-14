@@ -45,6 +45,10 @@ export type ListRow = {
   description: string | null;
   tags: string[];
   category: Category;
+  /** Built-in per-member lists. */
+  kind: "favorites" | "want_to_go" | null;
+  /** Owner chose Public when making it; it goes live at 3 places. */
+  publish_when_ready: boolean;
   is_public: boolean;
   is_anchor: boolean;
   copied_from: string | null;
