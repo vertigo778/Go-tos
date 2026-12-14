@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Go-Tos
 
-## Getting Started
+The best of every city, by the people who know it. Public city lists, voted on
+twice: the list as a whole, and every pick inside it.
 
-First, run the development server:
+v1 covers accounts (email magic link, optional Google), profiles with a
+"survival rate", follows, list create/edit with a map place picker, public
+SEO-friendly list pages (`/los-angeles/<list-slug>`, JSON-LD, sitemap), up/down
+votes on lists and entries (entries the community votes off collapse), comments,
+save, copy ("Make it yours"), a map view, the home feed, city pages, search, and
+Google Maps import from a Takeout CSV.
+
+Stack: Next.js 16 (App Router, server actions) on Vercel, Supabase (Postgres +
+PostGIS, Auth, row-level security), Google Places API (New) and Maps JavaScript API.
+
+## Run it locally
+
+Needs Node 22 and Docker.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npx supabase@3 start          # local Postgres, Auth, Mailpit; applies migrations + seed
+cp .env.example .env.local    # fill the two Supabase keys from `npx supabase@3 status`
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sign in with any email; the magic link lands in Mailpit at http://127.0.0.1:54324.
+The seed adds demo makers and LA lists. Without Google keys the place picker
+searches places already in the database and maps fall back to a simple sketch.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tests
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run typecheck && npm run lint && npm test      # types, lint, unit tests
+psql "$(npx supabase@3 status -o env | grep DB_URL | cut -d= -f2- | tr -d '"')" -f supabase/tests/rls_test.sql
+node e2e/smoke.mjs                                  # full browser run (app on :3000, fresh `db reset`)
+```
 
-## Learn More
+`npm run test:db` runs the schema and RLS tests on any plain Postgres with
+PostGIS (no Docker), using `supabase/tests/supabase_stub.sql`.
 
-To learn more about Next.js, take a look at the following resources:
+## Deploying
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Supabase project `go-tos` (ref `sluirdcgnuxyqkxekpmn`, us-west-1) exists and has
+   both migrations applied. For new migrations: `npx supabase@3 link --project-ref
+   sluirdcgnuxyqkxekpmn` then `npx supabase@3 db push`. Never run `seed.sql` there.
+2. In Supabase Auth, set the Site URL and add `https://<domain>/auth/callback` to redirect URLs.
+3. Google Cloud: enable Places API (New) and Maps JavaScript API. One server key
+   restricted to Places, one browser key restricted to Maps JS and your domain,
+   and a Map ID.
+4. Import the repo in Vercel and set the variables from `.env.example`. The daily
+   cron in `vercel.json` refreshes Google place data (see below).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Google Places caching
 
-## Deploy on Vercel
+We keep each place's `google_place_id` permanently. Every other Google field
+(name, address, coordinates, type, price) is treated as a cache:
+`/api/cron/refresh-places` re-fetches anything older than 25 days, and clears the
+coordinates of places Google no longer returns. Places content is shown on a
+Google map. Overture data (`source = 'overture'`) is the fallback with no limit.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Layout
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `supabase/migrations/` schema, counters, rate limits, RLS, launch cities
+- `src/app/actions.ts` every mutation (server actions)
+- `src/lib/data.ts` reads; `src/lib/places.ts` Google Places; `src/lib/takeout.ts` CSV import
+- `src/app/[city]/[list]` list page; `src/app/[city]` city page; `src/app/u/[username]` profile
