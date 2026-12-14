@@ -108,6 +108,15 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
           Remixed from <Link href={`/${d.copiedFrom.city_slug}/${d.copiedFrom.slug}`} className="underline">{d.copiedFrom.title}</Link>
         </p>
       )}
+      {list.source_url && (
+        <p className="text-sm text-muted mb-4">
+          Based on{" "}
+          <a href={list.source_url} target="_blank" rel="noopener nofollow ugc" className="underline font-semibold text-ink-2">
+            {list.source_name ?? new URL(list.source_url).hostname}
+          </a>
+          . Visit the original for their write-ups.
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2.5 mt-2 mb-4">
         <VoteControl kind="list" id={list.id} score={list.score} initial={vs.listVote} />
         <SaveButton listId={list.id} initial={vs.saved} cityName={city.name} />

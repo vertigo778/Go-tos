@@ -36,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
             <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted content-start">
               <Link href="/cities">Explore cities</Link>
-              <Link href="/import">Import from Google Maps</Link>
+              <Link href="/import">Import a list</Link>
               <Link href="/privacy">Privacy</Link>
               <Link href="/terms">Terms</Link>
             </div>

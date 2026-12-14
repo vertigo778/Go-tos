@@ -98,3 +98,60 @@ describe("hotRank", () => {
     expect(hotRank(-5, null)).toBe(hotRank(0, null));
   });
 });
+
+import { extractWebList, namesMatch } from "@/lib/web-list";
+import { isPrivate } from "@/lib/ip";
+
+describe("extractWebList", () => {
+  it("reads a JSON-LD ItemList and fills in addresses from embedded venue data", () => {
+    const html = `<html><head><title>Ignored | Site</title>
+      <meta property="og:site_name" content="Eater LA">
+      <script type="application/ld+json">{"@type":"ItemList","name":"The 38 Best Restaurants","itemListElement":[
+        {"@type":"ListItem","position":1,"item":{"@type":"Restaurant","name":"Betsy","url":"x"}},
+        {"@type":"ListItem","position":2,"item":{"@type":"Restaurant","name":"Alto &amp; Co"}}]}</script>
+      <script id="__NEXT_DATA__" type="application/json">{"props":{"mapPoints":[
+        {"name":"Betsy","address":"875 E Mariposa St, Altadena","location":{"latitude":34.18,"longitude":-118.13},"description":"Long review text"}]}}</script>
+      </head><body><h2>Something else</h2></body></html>`;
+    const r = extractWebList(html);
+    expect(r.source).toBe("itemlist");
+    expect(r.title).toBe("The 38 Best Restaurants");
+    expect(r.siteName).toBe("Eater LA");
+    expect(r.places).toEqual([
+      { name: "Betsy", address: "875 E Mariposa St, Altadena", lat: 34.18, lng: -118.13 },
+      { name: "Alto & Co", address: null, lat: null, lng: null },
+    ]);
+    // No write-up text is carried over.
+    expect(JSON.stringify(r)).not.toContain("Long review text");
+  });
+
+  it("falls back to numbered headings and skips boilerplate", () => {
+    const html = `<title>Best Tacos in LA - Blog</title><h2>1. Leo's Tacos Truck</h2><h2>2) Sonoratown</h2><h3>Related stories</h3><h2>Why should you trust us?</h2>`;
+    const r = extractWebList(html);
+    expect(r.source).toBe("headings");
+    expect(r.title).toBe("Best Tacos in LA");
+    expect(r.places.map((p) => p.name)).toEqual(["Leo's Tacos Truck", "Sonoratown"]);
+  });
+
+  it("returns nothing for a page without places", () => {
+    expect(extractWebList("<p>hello</p>").places).toEqual([]);
+  });
+});
+
+describe("namesMatch", () => {
+  it("accepts close names and rejects unrelated ones", () => {
+    expect(namesMatch("Holy Basil Atwater Village", "Holy Basil")).toBe(true);
+    expect(namesMatch("Leo's Tacos Truck", "Leo's Tacos Truck #1")).toBe(true);
+    expect(namesMatch("Café Tropical", "Cafe Tropical")).toBe(true);
+    expect(namesMatch("Related stories", "Story Tavern")).toBe(false);
+  });
+});
+
+describe("isPrivate", () => {
+  it("flags private and loopback addresses", () => {
+    for (const ip of ["127.0.0.1", "10.1.2.3", "192.168.0.5", "172.20.0.1", "169.254.169.254", "::1", "fd00::1", "::ffff:127.0.0.1"]) {
+      expect(isPrivate(ip)).toBe(true);
+    }
+    expect(isPrivate("151.101.1.1")).toBe(false);
+    expect(isPrivate("2606:4700::1111")).toBe(false);
+  });
+});

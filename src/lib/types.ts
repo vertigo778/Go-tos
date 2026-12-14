@@ -45,6 +45,8 @@ export type ListRow = {
   is_public: boolean;
   is_anchor: boolean;
   copied_from: string | null;
+  source_url: string | null;
+  source_name: string | null;
   upvotes: number;
   downvotes: number;
   score: number;

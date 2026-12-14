@@ -148,7 +148,7 @@ try {
   );
   await page.goto(`${BASE}/import`);
   await page.locator("input[type=file]").setInputFiles(csvPath);
-  await page.getByRole("button", { name: /Import as a private draft/ }).click();
+  await page.getByRole("region", { name: "From Google Maps" }).getByRole("button", { name: /Import as a private draft/ }).click();
   await page.getByText("Imported 2 places").waitFor();
   await page.getByText(/Nowhere Real Cafe/).waitFor();
   await shot("06-import");

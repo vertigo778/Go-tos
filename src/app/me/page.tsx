@@ -67,7 +67,7 @@ export default async function DashboardPage(props: PageProps<"/me">) {
         </div>
         <div className="flex gap-2.5">
           <Link href="/import" className="h-11 px-4 rounded-full border border-line-2 text-sm font-semibold inline-flex items-center">
-            Import from Google Maps
+            Import a list
           </Link>
           <Link href="/lists/new" className="h-11 px-4 rounded-full bg-accent text-white hover:text-white text-sm font-semibold inline-flex items-center gap-1.5">
             <PlusIcon /> New list

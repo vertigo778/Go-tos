@@ -41,6 +41,15 @@ export default async function EditListPage(props: PageProps<"/lists/[id]/edit">)
           Imported {entries.length} places. Add a line on why each one is there, then publish.
         </div>
       )}
+      {list.source_url && (
+        <p className="mb-6 text-sm text-muted">
+          Source:{" "}
+          <a href={list.source_url} target="_blank" rel="noopener nofollow" className="underline font-semibold text-ink-2">
+            {list.source_name ?? new URL(list.source_url).hostname}
+          </a>
+          . Your published list links back to it.
+        </p>
+      )}
       <div className="flex flex-wrap gap-10 items-start">
         <section className="min-w-0" style={{ flex: "999 1 560px" }}>
           <PlacePicker listId={list.id} cityId={city.id} cityName={city.name} />

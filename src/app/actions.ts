@@ -9,6 +9,8 @@ import { getCityById, getViewer } from "@/lib/data";
 import { listSlug } from "@/lib/slug";
 import { placeDetails, placesEnabled, searchText, type PlaceDetails } from "@/lib/places";
 import { listNameFromFilename, parseTakeoutCsv } from "@/lib/takeout";
+import { extractWebList, namesMatch } from "@/lib/web-list";
+import { fetchPublicPage, PageFetchError } from "@/lib/fetch-page";
 import type { City } from "@/lib/types";
 
 export type ActionResult = { error?: string };
@@ -381,19 +383,21 @@ export async function signOut() {
 export type ImportResult = ActionResult & { listId?: string; matched?: number; unmatched?: string[] };
 
 async function matchRow(
-  row: { title: string; lat: number | null; lng: number | null },
+  row: { title: string; lat: number | null; lng: number | null; address?: string | null },
   city: City,
+  strictName = false,
 ): Promise<string | null> {
   const supabase = await createClient();
   // 1. A place we already know by name in this city.
   const { data: local } = await supabase.rpc("search_places", { p_query: row.title, p_city: city.id, p_limit: 1 });
   const hit = (local as { id: string; name: string }[] | null)?.[0];
   if (hit && hit.name.toLowerCase() === row.title.toLowerCase()) return hit.id;
-  // 2. Google text search, biased to the pin (if the URL had one) or the city.
+  // 2. Google text search, biased to the pin (if we have one) or the city.
   if (placesEnabled()) {
     const near = row.lat != null && row.lng != null ? { lat: row.lat, lng: row.lng, radius_m: 500 } : city;
-    const d = await searchText(row.title, near);
-    if (d) return upsertGooglePlace(d, city.id);
+    const d = await searchText(row.address ? `${row.title}, ${row.address}` : row.title, near);
+    if (d && (!strictName || namesMatch(row.title, d.name))) return upsertGooglePlace(d, city.id);
+    if (strictName) return null;
   }
   return hit?.id ?? null;
 }
@@ -449,6 +453,76 @@ export async function importTakeout(_prev: ImportResult, form: FormData): Promis
       position += 1;
       await supabase.from("list_entries").insert({ list_id: list.id, place_id: placeId, position, note: batch[j].note || null });
     }
+  }
+  revalidatePath(`/u/${viewer.profile.username}`);
+  return { listId: list.id, matched: position, unmatched };
+}
+
+/**
+ * Import a list from a web page (an Eater map, a blog's "best of" post…).
+ * Only the place names (and address/pin for matching) are used; the draft
+ * links back to the source page, and none of its text or photos are copied.
+ */
+export async function importFromUrl(_prev: ImportResult, form: FormData): Promise<ImportResult> {
+  const viewer = await requireViewer();
+  const city = await getCityById(String(form.get("city_id") ?? ""));
+  if (!city) return { error: "Pick a city" };
+
+  let page;
+  try {
+    page = await fetchPublicPage(String(form.get("url") ?? ""));
+  } catch (e) {
+    return { error: e instanceof PageFetchError ? e.message : "We couldn't open that page. Check the link and try again." };
+  }
+  const found = extractWebList(page.html);
+  if (found.places.length === 0) {
+    return { error: "We couldn't find a list of places on that page. Try the page for the list itself, not a home page." };
+  }
+
+  const typed = String(form.get("title") || "").trim();
+  const title = (typed || found.title || `Imported from ${page.url.hostname}`).slice(0, 120);
+  const supabase = await createClient();
+  const { data: list, error } = await supabase
+    .from("lists")
+    .insert({
+      slug: listSlug(title),
+      owner_id: viewer.id,
+      city_id: city.id,
+      title: title.length >= 3 ? title : `${title} list`,
+      tags: [],
+      is_public: false,
+      source_url: page.url.toString().slice(0, 2000),
+      source_name: (found.siteName ?? page.url.hostname.replace(/^www\./, "")).slice(0, 200),
+    })
+    .select("id")
+    .single();
+  if (error) return { error: error.message };
+
+  // Headings are only guesses, so those need Google to agree on the name.
+  const strict = found.source !== "itemlist";
+  const unmatched: string[] = [];
+  const seen = new Set<string>();
+  let position = 0;
+  for (let i = 0; i < found.places.length; i += 5) {
+    const batch = found.places.slice(i, i + 5);
+    const ids = await Promise.all(
+      batch.map((p) => matchRow({ title: p.name, lat: p.lat, lng: p.lng, address: p.address }, city, strict).catch(() => null)),
+    );
+    for (let j = 0; j < batch.length; j++) {
+      const placeId = ids[j];
+      if (!placeId) {
+        if (found.source !== "headings") unmatched.push(batch[j].name);
+        continue;
+      }
+      if (seen.has(placeId)) continue;
+      seen.add(placeId);
+      position += 1;
+      await supabase.from("list_entries").insert({ list_id: list.id, place_id: placeId, position });
+    }
+  }
+  if (position === 0) {
+    await supabase.from("lists").delete().eq("id", list.id);
+    return { error: "We found names on that page but couldn't match any of them to real places in " + city.name + "." };
   }
   revalidatePath(`/u/${viewer.profile.username}`);
   return { listId: list.id, matched: position, unmatched };
