@@ -611,6 +611,12 @@ export async function importFromUrl(_prev: ImportResult, form: FormData): Promis
   } catch (e) {
     return { error: e instanceof PageFetchError ? e.message : "We couldn't open that page. Check the link and try again." };
   }
+  if (/(^|\.)google\.[a-z.]+$/.test(page.url.hostname) && page.url.pathname.startsWith("/maps")) {
+    return {
+      error:
+        "Shared Google Maps lists can't be read from a link (Google keeps them private to its app). Export it with Google Takeout and use Import from Google Maps instead.",
+    };
+  }
   const found = extractWebList(page.html);
   if (found.places.length === 0) {
     return { error: "We couldn't find a list of places on that page. Try the page for the list itself, not a home page." };
