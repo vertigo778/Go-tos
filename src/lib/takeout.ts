@@ -100,3 +100,17 @@ export function parseTakeoutCsv(text: string): TakeoutRow[] {
 export function listNameFromFilename(filename: string): string {
   return filename.replace(/\.csv$/i, "").replace(/[_]+/g, " ").trim() || "Imported list";
 }
+
+/** Google Takeout's built-in lists, by file name: "Favorite places.csv", "Want to go.csv". */
+export function builtInListFor(filename: string): "favorites" | "want_to_go" | null {
+  const n = filename
+    .replace(/\.csv$/i, "")
+    .replace(/\s*\(\d+\)$/, "")
+    .toLowerCase()
+    .replace(/[^a-z ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/^favou?rites?( places)?$/.test(n)) return "favorites";
+  if (n === "want to go") return "want_to_go";
+  return null;
+}

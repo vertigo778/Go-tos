@@ -6,7 +6,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCities, getCityById, getViewer } from "@/lib/data";
-import { cityForPoints, cityFromName } from "@/lib/city-guess";
+import { cityForPoint, cityForPoints, cityFromName } from "@/lib/city-guess";
 import { listSlug } from "@/lib/slug";
 import { placeDetails, placesEnabled, searchText, type PlaceDetails } from "@/lib/places";
 import { listNameFromFilename, parseTakeoutCsv } from "@/lib/takeout";
@@ -449,7 +449,14 @@ export async function signOut() {
 // ---------------------------------------------------------------------------
 // Google Maps (Takeout CSV) import
 // ---------------------------------------------------------------------------
-export type ImportResult = ActionResult & { listId?: string; matched?: number; unmatched?: string[]; cityName?: string };
+export type ImportResult = ActionResult & {
+  listId?: string;
+  listTitle?: string;
+  listPath?: string;
+  matched?: number;
+  unmatched?: string[];
+  cityName?: string;
+};
 
 async function matchRow(
   row: { title: string; lat: number | null; lng: number | null; address?: string | null },
@@ -465,7 +472,13 @@ async function matchRow(
   if (placesEnabled()) {
     const near = row.lat != null && row.lng != null ? { lat: row.lat, lng: row.lng, radius_m: 500 } : city;
     const d = await searchText(row.address ? `${row.title}, ${row.address}` : row.title, near);
-    if (d && (!strictName || namesMatch(row.title, d.name))) return upsertGooglePlace(d, city.is_multi ? null : city.id);
+    if (d && (!strictName || namesMatch(row.title, d.name))) {
+      let placeCity: string | null = city.id;
+      if (city.is_multi) {
+        placeCity = d.lat != null && d.lng != null ? (cityForPoint({ lat: d.lat, lng: d.lng }, await getCities())?.id ?? null) : null;
+      }
+      return upsertGooglePlace(d, placeCity);
+    }
     if (strictName) return null;
   }
   return hit?.id ?? null;
@@ -487,31 +500,50 @@ export async function importTakeout(_prev: ImportResult, form: FormData): Promis
   if (rows.length === 0) return { error: "No places found in that file" };
   rows = rows.slice(0, 100);
 
-  const city = cityId === "auto" ? await guessCity(file.name, rows) : await getCityById(cityId);
+  const intoBuiltIn = form.get("target") === "favorites" || form.get("target") === "want_to_go";
+  let city = cityId === "auto" ? await guessCity(file.name, rows) : await getCityById(cityId);
+  // Favorites and Want to Go span cities anyway; without a clear city, match places anywhere.
+  if (!city && intoBuiltIn) city = (await getCities()).find((c) => c.is_multi) ?? null;
   if (!city) {
     return { error: cityId === "auto" ? "We couldn't tell which city this list is for. Pick one and try again." : "Pick a city" };
   }
 
-  const title = String(form.get("title") || "").trim() || listNameFromFilename(file.name);
   const supabase = await createClient();
-  const { data: list, error } = await supabase
-    .from("lists")
-    .insert({
-      slug: listSlug(title),
-      owner_id: viewer.id,
-      city_id: city.id,
-      title: title.length >= 3 ? title.slice(0, 120) : `${title} list`,
-      tags: [],
-      category: formCategory(form),
-      is_public: false,
-    })
-    .select("id")
-    .single();
-  if (error) return { error: error.message };
-
-  const unmatched: string[] = [];
+  const target = form.get("target");
+  let list: { id: string; slug: string; title: string };
   let position = 0;
   const seen = new Set<string>();
+  if (target === "favorites" || target === "want_to_go") {
+    // Add to the member's built-in list, after what's already there.
+    const { data } = await supabase.from("lists").select("id, slug, title").eq("owner_id", viewer.id).eq("kind", target).maybeSingle();
+    if (!data) return { error: "Your built-in list is missing. Try again in a moment." };
+    list = data;
+    const { data: existing } = await supabase.from("list_entries").select("place_id, position").eq("list_id", list.id);
+    for (const e of existing ?? []) {
+      seen.add(e.place_id as string);
+      position = Math.max(position, e.position as number);
+    }
+  } else {
+    const title = String(form.get("title") || "").trim() || listNameFromFilename(file.name);
+    const { data, error } = await supabase
+      .from("lists")
+      .insert({
+        slug: listSlug(title),
+        owner_id: viewer.id,
+        city_id: city.id,
+        title: title.length >= 3 ? title.slice(0, 120) : `${title} list`,
+        tags: [],
+        category: formCategory(form),
+        is_public: false,
+      })
+      .select("id, slug, title")
+      .single();
+    if (error) return { error: error.message };
+    list = data;
+  }
+  const startCount = seen.size;
+
+  const unmatched: string[] = [];
   // Small batches keep us polite to the Places API.
   for (let i = 0; i < rows.length; i += 5) {
     const batch = rows.slice(i, i + 5);
@@ -527,9 +559,19 @@ export async function importTakeout(_prev: ImportResult, form: FormData): Promis
       await supabase.from("list_entries").insert({ list_id: list.id, place_id: placeId, position, note: batch[j].note || null });
     }
   }
-  if (form.get("visibility") === "public") await markPublic(list.id);
+  const builtIn = target === "favorites" || target === "want_to_go";
+  if (!builtIn && form.get("visibility") === "public") await markPublic(list.id);
   revalidatePath(`/u/${viewer.profile.username}`);
-  return { listId: list.id, matched: position, unmatched, cityName: city.name };
+  revalidatePath("/me");
+  revalidateList(list.id);
+  return {
+    listId: list.id,
+    listTitle: list.title,
+    listPath: `/${city.is_multi || builtIn ? "many" : city.slug}/${list.slug}`,
+    matched: seen.size - startCount,
+    unmatched,
+    cityName: city.name,
+  };
 }
 
 /**

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
+import { builtInListFor, listNameFromFilename } from "@/lib/takeout";
 import { importFromUrl, importTakeout, type ImportResult } from "@/app/actions";
 import type { City } from "@/lib/types";
 import { CategoryField } from "@/components/category-field";
@@ -80,94 +81,198 @@ export function LinkImportForm({ cities }: { cities: City[] }) {
   );
 }
 
-type FileStatus = { name: string; state: "waiting" | "working" | "done" | "failed"; result?: ImportResult };
+type Target = "new" | "favorites" | "want_to_go";
+type Row = {
+  file: File;
+  target: Target;
+  cityId: string;
+  title: string;
+  state: "ready" | "working" | "done" | "failed";
+  result?: ImportResult;
+};
 
-/** Several Takeout CSVs at once. Each becomes its own draft; the city is detected per file unless one is chosen. */
+const TARGET_LABEL: Record<Exclude<Target, "new">, string> = { favorites: "Favorites", want_to_go: "Want to Go" };
+
+/**
+ * Takeout CSVs, one or many. Pick files, check where each one goes (Google's
+ * "Favorite places" and "Want to go" exports default to your built-in lists),
+ * import them all, then open the results.
+ */
 export function ImportForm({ cities }: { cities: City[] }) {
-  const [files, setFiles] = useState<FileStatus[]>([]);
-  const [running, setRunning] = useState(false);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [phase, setPhase] = useState<"pick" | "running" | "done">("pick");
+  const fileInput = useRef<HTMLInputElement>(null);
+  const shared = useRef<HTMLDivElement>(null);
 
-  async function run(form: HTMLFormElement) {
-    const data = new FormData(form);
-    const picked = data.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-    if (picked.length === 0) return;
-    setRunning(true);
-    setFiles(picked.map((f) => ({ name: f.name, state: "waiting" })));
-    for (let i = 0; i < picked.length; i++) {
-      setFiles((prev) => prev.map((x, j) => (j === i ? { ...x, state: "working" } : x)));
+  const addFiles = (list: FileList | null) => {
+    const picked = [...(list ?? [])].filter((f) => f.size > 0);
+    setRows((prev) => [
+      ...prev,
+      ...picked
+        .filter((f) => !prev.some((r) => r.file.name === f.name && r.file.size === f.size))
+        .map((f): Row => ({
+          file: f,
+          target: builtInListFor(f.name) ?? "new",
+          cityId: "auto",
+          title: listNameFromFilename(f.name),
+          state: "ready",
+        })),
+    ]);
+    if (fileInput.current) fileInput.current.value = "";
+  };
+  const update = (i: number, patch: Partial<Row>) => setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+
+  async function runAll() {
+    const box = shared.current;
+    const category = (box?.querySelector("[name=category]") as HTMLSelectElement | null)?.value ?? "mixed";
+    const visibility = (box?.querySelector("[name=visibility]:checked") as HTMLInputElement | null)?.value ?? "private";
+    setPhase("running");
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      update(i, { state: "working" });
       const one = new FormData();
-      one.set("file", picked[i]);
-      one.set("city_id", String(data.get("city_id")));
-      one.set("category", String(data.get("category")));
-      one.set("visibility", String(data.get("visibility") ?? "private"));
-      if (picked.length === 1 && data.get("title")) one.set("title", String(data.get("title")));
+      one.set("file", r.file);
+      one.set("city_id", r.cityId);
+      one.set("target", r.target);
+      one.set("title", r.title);
+      one.set("category", category);
+      one.set("visibility", visibility);
       let result: ImportResult;
       try {
         result = await importTakeout({}, one);
       } catch {
         result = { error: "Something went wrong with this file." };
       }
-      setFiles((prev) => prev.map((x, j) => (j === i ? { ...x, state: result.listId ? "done" : "failed", result } : x)));
+      update(i, { state: result.listId ? "done" : "failed", result });
     }
-    setRunning(false);
+    setPhase("done");
   }
+
+  const hasNew = rows.some((r) => r.target === "new");
+  const done = rows.filter((r) => r.state === "done");
 
   return (
     <div className="flex flex-col gap-5">
-      <form
-        className="flex flex-col gap-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run(e.currentTarget);
-        }}
-      >
+      {phase === "pick" && (
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">Saved list CSVs</span>
-          <input type="file" name="files" accept=".csv,text/csv" multiple required className="text-sm" />
-          <span className="text-xs text-muted">Pick as many as you like. Each file becomes its own list.</span>
+          <input ref={fileInput} type="file" accept=".csv,text/csv" multiple className="text-sm" onChange={(e) => addFiles(e.target.files)} />
+          <span className="text-xs text-muted">Pick one file or the whole Saved folder&apos;s CSVs. You can check each one before importing.</span>
         </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">City</span>
-          <select name="city_id" required defaultValue="auto" className={input}>
-            <option value="auto">Detect from each file</option>
-            {cities.map((c) => (
-              <option key={c.id} value={c.id}>{c.is_multi ? "Many cities (spans more than one)" : c.name}</option>
-            ))}
-          </select>
-          <span className="text-xs text-muted">
-            We look for a city in the file name, then at where the places are. Lists spread across cities go under Many cities.
-          </span>
-        </label>
-        <CategoryField className={input} />
-        <TitleField placeholder="Only used for a single file. Defaults to the file name" />
-        <VisibilityField />
-        <button disabled={running} className="h-12 rounded-full bg-accent text-white font-semibold">
-          {running ? "Importing… keep this tab open" : "Import"}
-        </button>
-      </form>
-      {files.length > 0 && (
-        <ul className="flex flex-col gap-2" aria-label="Import progress">
-          {files.map((f, i) => (
-            <li key={i} className="rounded-xl border border-line bg-paper px-4 py-3 text-sm flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="font-semibold flex-1 min-w-0 truncate">{f.name}</span>
-              {f.state === "waiting" && <span className="text-muted">Waiting</span>}
-              {f.state === "working" && <span className="text-muted">Matching places…</span>}
-              {f.state === "failed" && <span className="text-heat">{f.result?.error}</span>}
-              {f.state === "done" && f.result && (
-                <>
-                  <span className="text-ink-2">
-                    Imported {f.result.matched} places · {f.result.cityName}
-                    {f.result.unmatched?.length ? ` · ${f.result.unmatched.length} not matched` : ""}
-                  </span>
-                  <Link href={`/lists/${f.result.listId}/edit?imported=1`} className="font-semibold text-accent">
-                    Review
-                  </Link>
-                </>
+      )}
+
+      {phase === "done" && (
+        <div className="rounded-[var(--radius-card)] border border-accent-line bg-accent-wash p-5 flex flex-wrap items-center gap-3">
+          <div className="flex-1 min-w-[200px]">
+            <div className="font-display text-2xl font-semibold">
+              Imported {done.length} of {rows.length} {rows.length === 1 ? "file" : "files"}
+            </div>
+            <div className="text-sm text-ink-2">New lists start as you chose. Open any one below to tidy it up.</div>
+          </div>
+          <Link href="/me" className="h-11 px-5 rounded-full bg-accent text-white hover:text-white font-semibold inline-flex items-center">
+            Go to My Go-Tos
+          </Link>
+          <button
+            onClick={() => {
+              setRows([]);
+              setPhase("pick");
+            }}
+            className="h-11 px-5 rounded-full border border-line-2 bg-paper font-semibold"
+          >
+            Import more
+          </button>
+        </div>
+      )}
+
+      {rows.length > 0 && (
+        <ul className="flex flex-col gap-2.5" aria-label="Files to import">
+          {rows.map((r, i) => (
+            <li key={`${r.file.name}-${i}`} className="rounded-xl border border-line bg-paper p-4 flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <span className="font-semibold flex-1 min-w-0 truncate">{r.file.name}</span>
+                {phase === "pick" && (
+                  <button aria-label={`Remove ${r.file.name}`} onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))} className="text-muted hover:text-heat text-lg leading-none">
+                    ×
+                  </button>
+                )}
+                {r.state === "working" && <span className="text-sm text-muted">Matching places…</span>}
+                {r.state === "failed" && <span className="text-sm text-heat">{r.result?.error}</span>}
+              </div>
+              {phase === "pick" ? (
+                <div className="flex flex-wrap gap-2.5">
+                  <select
+                    aria-label={`Where ${r.file.name} goes`}
+                    value={r.target}
+                    onChange={(e) => update(i, { target: e.target.value as Target })}
+                    className="h-10 px-3 rounded-lg border border-line-2 bg-paper text-sm"
+                  >
+                    <option value="new">New list</option>
+                    <option value="favorites">Add to my Favorites (private)</option>
+                    <option value="want_to_go">Add to my Want to Go (private)</option>
+                  </select>
+                  {r.target === "new" && (
+                    <>
+                      <input
+                        aria-label={`Title for ${r.file.name}`}
+                        value={r.title}
+                        maxLength={120}
+                        onChange={(e) => update(i, { title: e.target.value })}
+                        className="h-10 px-3 rounded-lg border border-line-2 bg-paper text-sm flex-1 min-w-[160px]"
+                      />
+                      <select
+                        aria-label={`City for ${r.file.name}`}
+                        value={r.cityId}
+                        onChange={(e) => update(i, { cityId: e.target.value })}
+                        className="h-10 px-3 rounded-lg border border-line-2 bg-paper text-sm"
+                      >
+                        <option value="auto">Detect city</option>
+                        {cities.map((c) => (
+                          <option key={c.id} value={c.id}>{c.is_multi ? "Many cities" : c.name}</option>
+                        ))}
+                      </select>
+                    </>
+                  )}
+                  {r.target !== "new" && builtInListFor(r.file.name) === r.target && (
+                    <span className="text-xs text-muted self-center">This looks like your Google Maps {TARGET_LABEL[r.target]} list.</span>
+                  )}
+                </div>
+              ) : (
+                r.state === "done" &&
+                r.result && (
+                  <div className="text-sm text-ink-2 flex flex-wrap gap-x-3 gap-y-1">
+                    <span>
+                      {r.result.matched} {r.result.matched === 1 ? "place" : "places"} {r.target === "new" ? "in" : "added to"}{" "}
+                      <b className="text-ink">{r.result.listTitle}</b>
+                      {r.target === "new" ? ` · ${r.result.cityName}` : ""}
+                      {r.result.unmatched?.length ? ` · ${r.result.unmatched.length} not matched` : ""}
+                    </span>
+                    {phase === "done" && r.result.listPath && (
+                      <Link href={r.result.listPath} className="font-semibold text-accent">
+                        Open
+                      </Link>
+                    )}
+                  </div>
+                )
               )}
             </li>
           ))}
         </ul>
       )}
+
+      {phase === "pick" && rows.length > 0 && (
+        <div ref={shared} className="flex flex-col gap-5">
+          {hasNew && (
+            <>
+              <CategoryField className={input} />
+              <VisibilityField />
+            </>
+          )}
+          <button onClick={() => void runAll()} className="h-12 rounded-full bg-accent text-white font-semibold">
+            Import {rows.length} {rows.length === 1 ? "file" : "files"}
+          </button>
+        </div>
+      )}
+      {phase === "running" && <p className="text-sm text-muted">Importing… keep this tab open.</p>}
     </div>
   );
 }

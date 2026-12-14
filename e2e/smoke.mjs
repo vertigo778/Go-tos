@@ -167,13 +167,21 @@ try {
   fs.writeFileSync(csv2, "Title,Note,URL,Tags,Comment\nSome Chicago Spot,,https://www.google.com/maps/place/Some+Chicago+Spot,,\n");
   await page.goto(`${BASE}/import`);
   const gmaps = page.getByRole("region", { name: "From Google Maps" });
-  await gmaps.locator("input[type=file]").setInputFiles([csvPath, csv2]);
-  await gmaps.getByRole("button", { name: "Import", exact: true }).click();
-  const progress = page.getByRole("list", { name: "Import progress" });
-  await progress.getByText("Imported 2 places · Los Angeles · 1 not matched").waitFor();
-  await progress.getByText(/Imported 0 places · Chicago/).waitFor();
+  const csv3 = path.join(OUT, "Favorite places.csv");
+  fs.writeFileSync(csv3, 'Title,Note,URL,Tags,Comment\nGrand Central Market,,"https://www.google.com/maps/place/Grand+Central+Market/@34.0508,-118.2489,17z",,\n');
+  await gmaps.locator("input[type=file]").setInputFiles([csvPath, csv2, csv3]);
+  const files = page.getByRole("list", { name: "Files to import" });
+  // Google's Favorites export defaults to the built-in Favorites list.
+  if ((await files.getByLabel("Where Favorite places.csv goes").inputValue()) !== "favorites") throw new Error("Favorites not detected");
+  if ((await files.getByLabel("Where Want to go.csv goes").inputValue()) !== "want_to_go") throw new Error("Want to go not detected");
+  await files.getByLabel("Where Want to go.csv goes").selectOption("new");
+  await gmaps.getByRole("button", { name: "Import 3 files" }).click();
+  await page.getByText("Imported 3 of 3 files").waitFor();
+  await files.getByText(/2 places in Want to go · Los Angeles · 1 not matched/).waitFor();
+  await files.getByText(/0 places in Chicago eats · Chicago/).waitFor();
+  await files.getByText(/1 place added to Favorites/).waitFor();
   await shot("06-import");
-  step("bulk Takeout import detects each file's city and reports misses");
+  step("bulk Takeout import: detects cities, routes Favorites to the built-in list, reports misses");
 
   // Profile
   await page.goto(`${BASE}/settings`);

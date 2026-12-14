@@ -187,3 +187,15 @@ describe("city guessing", () => {
     expect(cityForPoints([], CITIES)).toBeNull();
   });
 });
+
+import { builtInListFor } from "@/lib/takeout";
+
+describe("builtInListFor", () => {
+  it("spots Google's Favorites and Want to go exports", () => {
+    expect(builtInListFor("Favorite places.csv")).toBe("favorites");
+    expect(builtInListFor("Favourite places (1).csv")).toBe("favorites");
+    expect(builtInListFor("Want to go.csv")).toBe("want_to_go");
+    expect(builtInListFor("Want to go in Chicago.csv")).toBeNull();
+    expect(builtInListFor("Tacos.csv")).toBeNull();
+  });
+});
