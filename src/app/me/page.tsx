@@ -75,7 +75,7 @@ export default async function DashboardPage(props: PageProps<"/me">) {
           <Link href="/import/google-maps" className="h-11 px-4 rounded-full border border-line-2 bg-paper text-sm font-semibold inline-flex items-center">
             Import from Google Maps
           </Link>
-          <Link href="/lists/new" className="h-11 px-4 rounded-full bg-accent text-white hover:text-white text-sm font-semibold inline-flex items-center gap-1.5">
+          <Link href="/lists/new" className="h-11 px-4 rounded-full bg-accent text-on-accent hover:text-on-accent text-sm font-semibold inline-flex items-center gap-1.5">
             <PlusIcon /> New list
           </Link>
         </div>
@@ -123,9 +123,9 @@ export default async function DashboardPage(props: PageProps<"/me">) {
             key={t}
             href={t === "lists" ? "/me" : `/me?tab=${t}`}
             aria-current={tab === t ? "page" : undefined}
-            className={`shrink-0 px-4 py-2 rounded-full text-sm font-semibold ${tab === t ? "bg-accent text-white hover:text-white" : "bg-paper border border-line text-ink"}`}
+            className={`shrink-0 px-4 py-2 rounded-full text-sm font-semibold ${tab === t ? "bg-accent text-on-accent hover:text-on-accent" : "bg-paper border border-line text-ink"}`}
           >
-            {label} <span className={tab === t ? "text-white/70" : "text-muted"}>{counts[t]}</span>
+            {label} <span className={tab === t ? "text-on-accent/70" : "text-muted"}>{counts[t]}</span>
           </Link>
         ))}
       </nav>

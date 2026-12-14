@@ -23,7 +23,7 @@ function Done({ state }: { state: ImportResult }) {
       )}
       <Link
         href={`/lists/${state.listId}/edit?imported=1`}
-        className="h-12 rounded-full bg-accent text-white hover:text-white font-semibold inline-flex items-center justify-center"
+        className="h-12 rounded-full bg-accent text-on-accent hover:text-on-accent font-semibold inline-flex items-center justify-center"
       >
         Review and publish
       </Link>
@@ -73,7 +73,7 @@ export function LinkImportForm({ cities }: { cities: City[] }) {
       <CategoryField className={input} />
       <TitleField placeholder="Defaults to the page's title" />
       <VisibilityField />
-      <button disabled={pending} className="h-12 rounded-full bg-accent text-white font-semibold">
+      <button disabled={pending} className="h-12 rounded-full bg-accent text-on-accent font-semibold">
         {pending ? "Reading the page and matching places… this can take a minute" : "Import"}
       </button>
       {state.error && <p role="alert" className="text-heat text-sm">{state.error}</p>}
@@ -169,7 +169,7 @@ export function ImportForm({ cities }: { cities: City[] }) {
             </div>
             <div className="text-sm text-ink-2">New lists start as you chose. Open any one below to tidy it up.</div>
           </div>
-          <Link href="/me" className="h-11 px-5 rounded-full bg-accent text-white hover:text-white font-semibold inline-flex items-center">
+          <Link href="/me" className="h-11 px-5 rounded-full bg-accent text-on-accent hover:text-on-accent font-semibold inline-flex items-center">
             Go to My Go-Tos
           </Link>
           <button
@@ -267,7 +267,7 @@ export function ImportForm({ cities }: { cities: City[] }) {
               <VisibilityField />
             </>
           )}
-          <button onClick={() => void runAll()} className="h-12 rounded-full bg-accent text-white font-semibold">
+          <button onClick={() => void runAll()} className="h-12 rounded-full bg-accent text-on-accent font-semibold">
             Import {rows.length} {rows.length === 1 ? "file" : "files"}
           </button>
         </div>

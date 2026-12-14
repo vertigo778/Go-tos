@@ -13,10 +13,10 @@ export default async function CitiesPage() {
       <h1 className="font-display text-4xl font-bold tracking-tight mb-8">Explore cities</h1>
       <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
         {cities.map((c) => (
-          <Link key={c.id} href={`/${c.slug}`} className="p-6 rounded-[var(--radius-card)] bg-[#12281e] text-white hover:text-white">
-            <div className="text-sm text-[#9fe3c4] tracking-[0.12em] uppercase text-[12px] font-semibold mb-2">{[c.region, c.country].filter(Boolean).join(", ")}</div>
+          <Link key={c.id} href={`/${c.slug}`} className="p-6 rounded-[var(--radius-card)] bg-paper border border-line text-ink hover:text-ink hover:border-accent-line">
+            <div className="text-sm text-accent tracking-[0.12em] uppercase text-[12px] font-semibold mb-2">{[c.region, c.country].filter(Boolean).join(", ")}</div>
             <div className="font-display text-3xl font-bold">{c.name}</div>
-            <div className="text-sm text-white/75 mt-2">
+            <div className="text-sm text-muted mt-2">
               {n(c.id) > 0 ? `${n(c.id)} ${n(c.id) === 1 ? "list" : "lists"}` : "No lists yet. Be the first."}
             </div>
           </Link>

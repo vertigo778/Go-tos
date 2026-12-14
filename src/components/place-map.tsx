@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { APIProvider, AdvancedMarker, Map, useMap } from "@vis.gl/react-google-maps";
+import { APIProvider, AdvancedMarker, ColorScheme, Map, useMap } from "@vis.gl/react-google-maps";
 import { MAPS_BROWSER_KEY, MAPS_MAP_ID } from "@/lib/env";
 import { usePlaceExtras } from "@/components/use-place-photo";
 import { priceLabel } from "@/lib/format";
@@ -51,6 +51,7 @@ export function PlaceMap({
         <APIProvider apiKey={MAPS_BROWSER_KEY}>
           <Map
             mapId={MAPS_MAP_ID}
+            colorScheme={ColorScheme.DARK}
             defaultCenter={center}
             defaultZoom={11}
             gestureHandling={finePointer ? "greedy" : "cooperative"}
@@ -99,7 +100,7 @@ export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: bool
   const { photo, rating } = usePlaceExtras(pin.googlePlaceId);
   const price = priceLabel(pin.priceLevel ?? null);
   // A dark outline keeps pills readable on the light map; selected turns green.
-  const ring = on ? "#0B7A55" : "#101613";
+  const ring = on ? "#34C38F" : "#0B100E";
   const ringWidth = on ? 2.5 : hot ? 2 : 1.5;
   return (
     <span
@@ -208,8 +209,8 @@ function SketchMap({
   return (
     <>
       <svg width="100%" height="100%" viewBox="0 0 380 560" preserveAspectRatio="none" aria-hidden className="absolute inset-0">
-        <path d="M0 120 L380 90 M0 300 L380 330 M0 470 L380 440 M90 0 L120 560 M250 0 L230 560 M0 40 L380 220" stroke="#FFFFFF" strokeWidth="10" fill="none" />
-        <path d="M0 210 C120 230 220 170 380 200" stroke="#F8E3C8" strokeWidth="14" fill="none" />
+        <path d="M0 120 L380 90 M0 300 L380 330 M0 470 L380 440 M90 0 L120 560 M250 0 L230 560 M0 40 L380 220" stroke="#26302b" strokeWidth="10" fill="none" />
+        <path d="M0 210 C120 230 220 170 380 200" stroke="#3a3324" strokeWidth="14" fill="none" />
       </svg>
       {pins.map((p) => (
         <button

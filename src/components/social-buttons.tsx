@@ -21,7 +21,7 @@ function alertSoft(message: string) {
   const el = document.createElement("div");
   el.textContent = message;
   el.setAttribute("role", "status");
-  el.className = "fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink text-white text-sm px-4 py-2.5 rounded-full shadow-lg z-50";
+  el.className = "fixed bottom-6 left-1/2 -translate-x-1/2 bg-ink text-bg text-sm px-4 py-2.5 rounded-full shadow-lg z-50";
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 3500);
 }
@@ -32,7 +32,7 @@ const pill = (on: boolean, primary = false) =>
     on
       ? "border-accent-line bg-accent-soft text-accent-ink"
       : primary
-        ? "border-accent bg-accent text-white hover:bg-accent-ink"
+        ? "border-accent bg-accent text-on-accent hover:bg-accent-ink"
         : "border-line-2 bg-paper text-ink hover:border-ink"
   }`;
 

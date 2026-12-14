@@ -25,7 +25,7 @@ export default async function Home() {
             Public lists of the places people actually go. The community votes on every list, and on every pick inside it, so the good stuff rises.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link href="/login" className="h-12 px-6 rounded-full bg-accent text-white hover:text-white font-semibold inline-flex items-center">
+            <Link href="/login" className="h-12 px-6 rounded-full bg-accent text-on-accent hover:text-on-accent font-semibold inline-flex items-center">
               Make your first list
             </Link>
             {homeCity && (

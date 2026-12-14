@@ -1,12 +1,12 @@
 import { initials } from "@/lib/format";
 
 const TINTS = [
-  ["#FFEDD5", "#9A3412"],
-  ["#DBEAFE", "#1E40AF"],
-  ["#DCFCE7", "#166534"],
-  ["#F3E8FF", "#6B21A8"],
-  ["#FEF9C3", "#854D0E"],
-  ["#F3F2EE", "#16181D"],
+  ["#3d2414", "#fdba8c"],
+  ["#172a46", "#a5c8ff"],
+  ["#143a2b", "#86efbf"],
+  ["#2e1d45", "#d8b4fe"],
+  ["#3a3112", "#fde68a"],
+  ["#262d29", "#e9f0eb"],
 ];
 
 function tint(seed: string) {

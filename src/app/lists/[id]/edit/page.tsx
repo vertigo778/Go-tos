@@ -24,7 +24,7 @@ export default async function EditListPage(props: PageProps<"/lists/[id]/edit">)
     <main className="mx-auto max-w-[1200px] px-6 pt-8 pb-16">
       <div className="flex flex-wrap items-center gap-3 mb-6">
         <h1 className="font-display text-3xl font-bold tracking-tight flex-1">Edit list</h1>
-        <span className={`text-sm font-semibold px-3 py-1.5 rounded-full ${list.is_public ? "bg-[#DCFCE7] text-[#166534]" : "bg-sand"}`}>
+        <span className={`text-sm font-semibold px-3 py-1.5 rounded-full ${list.is_public ? "bg-accent-soft text-accent-ink" : "bg-sand"}`}>
           {list.is_public ? "Published" : "Private draft"}
         </span>
         <Link href={`/${city.slug}/${list.slug}`} className="h-10 px-4 rounded-full border border-line-2 text-sm font-semibold inline-flex items-center">

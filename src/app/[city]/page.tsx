@@ -49,7 +49,7 @@ export default async function CityPage(props: PageProps<"/[city]">) {
   const cover = anchor?.preview.find((p) => p.photoUrl) ?? lists.flatMap((l) => l.preview).find((p) => p.photoUrl);
 
   const chip = (on: boolean) =>
-    `h-9 px-3.5 rounded-full text-sm font-semibold inline-flex items-center border ${on ? "bg-accent text-white border-accent hover:text-white" : "bg-paper border-line"}`;
+    `h-9 px-3.5 rounded-full text-sm font-semibold inline-flex items-center border ${on ? "bg-accent text-on-accent border-accent hover:text-on-accent" : "bg-paper border-line"}`;
   const qs = (next: { tag?: string; sort?: string; cat?: string }) => {
     const p = new URLSearchParams();
     if (next.cat) p.set("cat", next.cat);
@@ -83,7 +83,7 @@ export default async function CityPage(props: PageProps<"/[city]">) {
           {active.map((c) => (
             <Link key={c.id} href={`/${c.slug}`} className={chip(c.id === city.id)}>
               {c.name}
-              <span className={`ml-1.5 text-xs ${c.id === city.id ? "text-white/80" : "text-muted"}`}>{counts.get(c.id) ?? 0}</span>
+              <span className={`ml-1.5 text-xs ${c.id === city.id ? "text-on-accent/70" : "text-muted"}`}>{counts.get(c.id) ?? 0}</span>
             </Link>
           ))}
           <Link href="/cities" className="h-9 px-3.5 rounded-full text-sm font-semibold inline-flex items-center text-accent">
@@ -97,24 +97,24 @@ export default async function CityPage(props: PageProps<"/[city]">) {
           href={listHref(anchor)}
           className="mt-8 flex flex-wrap rounded-[var(--radius-card)] border border-line bg-paper overflow-hidden hover:shadow-[var(--shadow-card)] hover:text-ink"
         >
-          <CoverPhoto place={anchor.preview[0]} color={swatch(anchor.title)} className="min-h-[220px] flex-[1_1_300px]">
+          <CoverPhoto place={anchor.preview[0]} color={swatch(anchor.title)} className="min-h-[260px] flex-[1_1_340px]">
             <span className="sr-only">{anchor.preview[0]?.name}</span>
           </CoverPhoto>
           <div className="p-6 sm:p-8 flex flex-col gap-3" style={{ flex: "999 1 360px" }}>
             <span className="self-start h-7 px-3 rounded-full bg-gold-soft text-gold text-[12px] font-bold tracking-[0.08em] uppercase inline-flex items-center">
               The canon · anchor list
             </span>
-            <div className="font-display text-[30px] sm:text-[34px] font-semibold leading-tight">{anchor.title}</div>
-            <ol className="flex flex-col gap-1.5">
+            <div className="font-display text-[32px] sm:text-[40px] font-semibold leading-[1.08] tracking-tight">{anchor.title}</div>
+            {anchor.description && <p className="text-ink-2 leading-relaxed max-w-[52ch]">{anchor.description}</p>}
+            <ol className="flex flex-col gap-1.5 list-decimal pl-5 marker:text-muted">
               {anchor.preview.map((p, i) => (
-                <li key={i} className="flex items-baseline gap-3">
-                  <span className="font-display text-xl font-extrabold text-accent w-5">{i + 1}</span>
-                  <span className="font-semibold">{p.name}</span>
-                  {p.neighborhood && <span className="text-sm text-muted">{p.neighborhood}</span>}
+                <li key={i}>
+                  <span className="font-semibold text-ink">{p.name}</span>
+                  {p.neighborhood && <span className="text-muted"> &mdash; {p.neighborhood}</span>}
                 </li>
               ))}
             </ol>
-            <div className="text-sm text-muted flex flex-wrap gap-x-3 gap-y-1 pt-3 border-t border-line mt-auto">
+            <div className="text-sm text-muted flex flex-wrap gap-x-4 gap-y-1 pt-1">
               <span className="font-bold text-accent">▲ {compact(anchor.score)}</span>
               <span>
                 Top {Math.min(3, anchor.entry_count)} of {anchor.entry_count} shown

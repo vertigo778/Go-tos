@@ -31,7 +31,7 @@ export function PublishControls({
             setError(res.error ?? null);
           })
         }
-        className={`${compact ? "h-9 px-4 text-sm" : "h-12"} rounded-full font-semibold ${isPublic ? "border border-line-2" : "bg-accent text-white"}`}
+        className={`${compact ? "h-9 px-4 text-sm" : "h-12"} rounded-full font-semibold ${isPublic ? "border border-line-2" : "bg-accent text-on-accent"}`}
       >
         {isPublic ? "Unpublish (make private)" : entryCount < 3 ? `Publish (add ${3 - entryCount} more)` : "Publish list"}
       </button>

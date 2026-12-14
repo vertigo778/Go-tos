@@ -46,7 +46,7 @@ export async function Header() {
             <Link
               href="/lists/new"
               aria-label="New list"
-              className="h-10 px-3 sm:px-4 rounded-full bg-accent text-white hover:text-white hover:bg-accent-ink text-sm font-semibold inline-flex items-center gap-1.5"
+              className="h-10 px-3 sm:px-4 rounded-full bg-accent text-on-accent hover:text-on-accent hover:bg-accent-ink text-sm font-semibold inline-flex items-center gap-1.5"
             >
               <PlusIcon /> <span className="hidden sm:inline">New list</span>
             </Link>
@@ -58,7 +58,7 @@ export async function Header() {
         ) : (
           <Link
             href="/login"
-            className="h-10 px-4 rounded-full bg-accent text-white hover:text-white text-sm font-semibold inline-flex items-center"
+            className="h-10 px-4 rounded-full bg-accent text-on-accent hover:text-on-accent text-sm font-semibold inline-flex items-center"
           >
             Sign in
           </Link>

@@ -46,7 +46,7 @@ export function ListFields({
         <span className="text-xs text-muted">Up to 6, separated by commas. The first one shows on cards.</span>
       </label>
       {!defaults && <VisibilityField />}
-      <button disabled={pending} className="h-12 rounded-full bg-accent text-white font-semibold">{pending ? "Saving…" : submitLabel}</button>
+      <button disabled={pending} className="h-12 rounded-full bg-accent text-on-accent font-semibold">{pending ? "Saving…" : submitLabel}</button>
       {state.error && <p role="alert" className="text-accent text-sm">{state.error}</p>}
     </form>
   );

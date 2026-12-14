@@ -22,7 +22,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
             aria-label="Search"
             className="flex-1 h-12 px-4 rounded-full border border-line-2 bg-paper outline-none focus:border-ink"
           />
-          <button className="h-12 px-5 rounded-full bg-accent text-white font-semibold">Search</button>
+          <button className="h-12 px-5 rounded-full bg-accent text-on-accent font-semibold">Search</button>
         </form>
       </main>
     );

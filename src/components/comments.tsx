@@ -54,7 +54,7 @@ export function Comments({
             aria-label="Add a comment"
             className="flex-1 border-0 outline-none resize-y text-[15px] py-1.5"
           />
-          <button disabled={pending} className="h-9 px-4 rounded-full bg-accent text-white text-sm font-semibold">
+          <button disabled={pending} className="h-9 px-4 rounded-full bg-accent text-on-accent text-sm font-semibold">
             Post
           </button>
         </form>
