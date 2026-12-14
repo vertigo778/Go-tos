@@ -11,7 +11,7 @@ import { placeDetails, placesEnabled, searchText, type PlaceDetails } from "@/li
 import { listNameFromFilename, parseTakeoutCsv } from "@/lib/takeout";
 import { extractWebList, namesMatch } from "@/lib/web-list";
 import { fetchPublicPage, PageFetchError } from "@/lib/fetch-page";
-import type { City } from "@/lib/types";
+import { isCategory, type City } from "@/lib/types";
 
 export type ActionResult = { error?: string };
 
@@ -139,6 +139,7 @@ const ListFields = z.object({
   title: z.string().trim().min(3, "Title needs at least 3 characters").max(120),
   description: z.string().trim().max(1000).optional().default(""),
   city_id: Uuid,
+  category: z.enum(["food", "lodging", "things_to_do", "nightlife", "shopping", "mixed"]).default("mixed"),
   tags: z
     .string()
     .optional()
@@ -162,6 +163,7 @@ export async function createList(_prev: ActionResult, form: FormData): Promise<A
       title: parsed.data.title,
       description: parsed.data.description || null,
       tags: parsed.data.tags,
+      category: parsed.data.category,
       is_public: false,
     })
     .select("id")
@@ -181,6 +183,7 @@ export async function updateList(listId: string, _prev: ActionResult, form: Form
       title: parsed.data.title,
       description: parsed.data.description || null,
       tags: parsed.data.tags,
+      category: parsed.data.category,
       city_id: parsed.data.city_id,
     })
     .eq("id", listId);
@@ -239,6 +242,17 @@ export async function deleteList(listId: string): Promise<ActionResult> {
 // Places and entries
 // ---------------------------------------------------------------------------
 
+function formCategory(form: FormData) {
+  const c = form.get("category");
+  return isCategory(c) ? c : "mixed";
+}
+
+/** The city a list's places belong to: none for the "Many cities" bucket. */
+async function placeCityId(cityId: string): Promise<string | null> {
+  const city = await getCityById(cityId);
+  return city && !city.is_multi ? city.id : null;
+}
+
 /** Store (or refresh) a Google place and return our place id. Service role: places are server-written only. */
 async function upsertGooglePlace(d: PlaceDetails, cityId: string | null): Promise<string> {
   const admin = createAdminClient();
@@ -248,7 +262,8 @@ async function upsertGooglePlace(d: PlaceDetails, cityId: string | null): Promis
       {
         source: "google",
         google_place_id: d.google_place_id,
-        city_id: cityId,
+        // A "Many cities" list doesn't say which city a place is in; keep what we know.
+        ...(cityId ? { city_id: cityId } : {}),
         name: d.name,
         address: d.address,
         neighborhood: d.neighborhood,
@@ -288,7 +303,7 @@ export async function addEntry(
     if (suggestion.source === "google") {
       if (!placesEnabled()) return { error: "Google Places isn't configured" };
       const details = await placeDetails(suggestion.id, sessionToken);
-      placeId = await upsertGooglePlace(details, list.city_id);
+      placeId = await upsertGooglePlace(details, await placeCityId(list.city_id));
     }
     const { data: entry, error } = await supabase
       .from("list_entries")
@@ -389,14 +404,14 @@ async function matchRow(
 ): Promise<string | null> {
   const supabase = await createClient();
   // 1. A place we already know by name in this city.
-  const { data: local } = await supabase.rpc("search_places", { p_query: row.title, p_city: city.id, p_limit: 1 });
+  const { data: local } = await supabase.rpc("search_places", { p_query: row.title, p_city: city.is_multi ? null : city.id, p_limit: 1 });
   const hit = (local as { id: string; name: string }[] | null)?.[0];
-  if (hit && hit.name.toLowerCase() === row.title.toLowerCase()) return hit.id;
+  if (hit && !city.is_multi && hit.name.toLowerCase() === row.title.toLowerCase()) return hit.id;
   // 2. Google text search, biased to the pin (if we have one) or the city.
   if (placesEnabled()) {
     const near = row.lat != null && row.lng != null ? { lat: row.lat, lng: row.lng, radius_m: 500 } : city;
     const d = await searchText(row.address ? `${row.title}, ${row.address}` : row.title, near);
-    if (d && (!strictName || namesMatch(row.title, d.name))) return upsertGooglePlace(d, city.id);
+    if (d && (!strictName || namesMatch(row.title, d.name))) return upsertGooglePlace(d, city.is_multi ? null : city.id);
     if (strictName) return null;
   }
   return hit?.id ?? null;
@@ -430,6 +445,7 @@ export async function importTakeout(_prev: ImportResult, form: FormData): Promis
       city_id: city.id,
       title: title.length >= 3 ? title.slice(0, 120) : `${title} list`,
       tags: [],
+      category: formCategory(form),
       is_public: false,
     })
     .select("id")
@@ -490,6 +506,7 @@ export async function importFromUrl(_prev: ImportResult, form: FormData): Promis
       city_id: city.id,
       title: title.length >= 3 ? title : `${title} list`,
       tags: [],
+      category: formCategory(form),
       is_public: false,
       source_url: page.url.toString().slice(0, 2000),
       source_name: (found.siteName ?? page.url.hostname.replace(/^www\./, "")).slice(0, 200),

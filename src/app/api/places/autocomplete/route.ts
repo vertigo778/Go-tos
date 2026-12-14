@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   if (!city) return NextResponse.json({ error: "Unknown city" }, { status: 400 });
 
   const supabase = await createClient();
-  const { data: local } = await supabase.rpc("search_places", { p_query: q, p_city: city.id, p_limit: 5 });
+  const { data: local } = await supabase.rpc("search_places", { p_query: q, p_city: city.is_multi ? null : city.id, p_limit: 5 });
   const localSuggestions: PlaceSuggestion[] = ((local ?? []) as { id: string; name: string; neighborhood: string | null; address: string | null; google_place_id: string | null }[]).map((p) => ({
     id: p.id,
     source: "local",

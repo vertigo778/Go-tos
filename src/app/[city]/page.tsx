@@ -7,6 +7,7 @@ import { Avatar } from "@/components/avatar";
 import { ListGrid, listHref, swatch } from "@/components/list-card";
 import { CoverPhoto } from "@/components/preview-tile";
 import { compact } from "@/lib/format";
+import { CATEGORIES, categoryLabel, isCategory } from "@/lib/types";
 
 export async function generateMetadata(props: PageProps<"/[city]">): Promise<Metadata> {
   const { city: slug } = await props.params;
@@ -25,6 +26,7 @@ export default async function CityPage(props: PageProps<"/[city]">) {
   const { city: slug } = await props.params;
   const sp = await props.searchParams;
   const tag = typeof sp.tag === "string" ? sp.tag : undefined;
+  const cat = isCategory(sp.cat) ? sp.cat : undefined;
   const sort = sp.sort === "new" ? "new" : "top";
   const city = await getCity(slug);
   if (!city) notFound();
@@ -32,7 +34,7 @@ export default async function CityPage(props: PageProps<"/[city]">) {
   const [stats, anchors, lists, tags, makers, cities] = await Promise.all([
     getCityStats(city.id),
     getListCards({ cityId: city.id, anchor: true, limit: 1 }),
-    getListCards({ cityId: city.id, tag, order: sort, limit: 30 }),
+    getListCards({ cityId: city.id, tag, category: cat, order: sort, limit: 30 }),
     getCityTags(city.id),
     getCityMakers(city.id),
     getCities(),
@@ -43,8 +45,9 @@ export default async function CityPage(props: PageProps<"/[city]">) {
 
   const chip = (on: boolean) =>
     `h-9 px-3.5 rounded-full text-sm font-semibold inline-flex items-center border ${on ? "bg-accent text-white border-accent hover:text-white" : "bg-paper border-line"}`;
-  const qs = (next: { tag?: string; sort?: string }) => {
+  const qs = (next: { tag?: string; sort?: string; cat?: string }) => {
     const p = new URLSearchParams();
+    if (next.cat) p.set("cat", next.cat);
     if (next.tag) p.set("tag", next.tag);
     if (next.sort && next.sort !== "top") p.set("sort", next.sort);
     const s = p.toString();
@@ -123,7 +126,8 @@ export default async function CityPage(props: PageProps<"/[city]">) {
       <div className="flex flex-wrap items-end gap-4 mt-12 mb-5">
         <div className="flex-1 min-w-[280px]">
           <h2 className="font-display text-[34px] font-semibold leading-tight">
-            {sort === "new" ? "New" : "Top"} {tag ? `${tag.toLowerCase()} lists` : "lists"} in {city.name}
+            {sort === "new" ? "New" : "Top"} {tag ? `${tag.toLowerCase()} ` : cat && cat !== "mixed" ? `${categoryLabel(cat).toLowerCase()} ` : ""}lists{" "}
+            {city.is_multi ? "across cities" : `in ${city.name}`}
           </h2>
           <p className="text-muted mt-1">
             {sort === "new"
@@ -131,22 +135,31 @@ export default async function CityPage(props: PageProps<"/[city]">) {
               : "Ranked by community score. Vote on the list, then vote on every pick inside it."}
           </p>
         </div>
-        <Link href={qs({ tag, sort: sort === "top" ? "new" : "top" })} className={chip(false)}>
+        <Link href={qs({ tag, cat, sort: sort === "top" ? "new" : "top" })} className={chip(false)}>
           {sort === "top" ? "Newest" : "Top voted"}
         </Link>
       </div>
-      <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-2 mb-6">
-        <Link href={qs({ sort })} className={chip(!tag)}>All</Link>
-        {tags.map((t) => (
-          <Link key={t} href={qs({ tag: t, sort })} className={chip(tag === t)}>
-            {t}
+      <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-2 mb-3">
+        <Link href={qs({ sort })} className={chip(!tag && !cat)}>All</Link>
+        {CATEGORIES.map(([k, label]) => (
+          <Link key={k} href={qs({ cat: k, sort })} className={chip(cat === k && !tag)}>
+            {label}
           </Link>
         ))}
       </div>
+      {tags.length > 0 && (
+        <div role="group" aria-label="Filter by tag" className="flex flex-wrap gap-x-4 gap-y-1 mb-6 text-sm">
+          {tags.map((t) => (
+            <Link key={t} href={qs({ tag: t, cat, sort })} className={tag === t ? "font-bold text-accent" : "text-muted"}>
+              #{t}
+            </Link>
+          ))}
+        </div>
+      )}
       <div className="mb-14">
         <ListGrid
           lists={lists}
-          ranked={sort === "top" && !tag}
+          ranked={sort === "top" && !tag && !cat}
           empty={
             <>
               No lists here yet. <Link href="/lists/new" className="text-accent font-semibold">Make the first one</Link>.
@@ -156,7 +169,7 @@ export default async function CityPage(props: PageProps<"/[city]">) {
       </div>
       {makers.length > 0 && (
         <>
-          <h2 className="font-display text-[34px] font-semibold leading-tight">Top Keepers in {city.name}</h2>
+          <h2 className="font-display text-[34px] font-semibold leading-tight">Top Keepers {city.is_multi ? "across cities" : `in ${city.name}`}</h2>
           <p className="text-muted mt-1 mb-5">Reputation is a track record: votes earned, and how many of their picks survive the community.</p>
           <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
             {makers.map((m) => (

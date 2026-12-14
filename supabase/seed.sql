@@ -89,3 +89,7 @@ insert into comments (list_id, author_id, body) values
    'Sonoratown at #2 is correct and I will not be taking questions. Would swap in Tacos 1986 for the Leo''s spot though.'),
   ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000c',
    'Saved for my trip in March. Copied it and added the Eastside spots near my hotel.');
+
+-- Categories for the sample lists.
+update lists set category = 'food';
+update lists set category = 'things_to_do' where id = '20000000-0000-0000-0000-000000000003';

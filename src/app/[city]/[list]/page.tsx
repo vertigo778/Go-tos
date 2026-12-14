@@ -12,6 +12,7 @@ import { PublishControls } from "@/components/publish-controls";
 import { CopyButton, FollowButton, SaveButton, VoteControl } from "@/components/social-buttons";
 import { survivalRate, timeAgo } from "@/lib/format";
 import { SITE_URL } from "@/lib/env";
+import { categoryLabel } from "@/lib/types";
 
 export async function generateMetadata(props: PageProps<"/[city]/[list]">): Promise<Metadata> {
   const { list: slug } = await props.params;
@@ -64,11 +65,11 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
   };
 
   const cover = entries.find((e) => !e.is_flagged && e.place.google_place_id)?.place;
-  const eyebrow = [list.tags[0], city.name].filter(Boolean).join(" · ");
+  const eyebrow = [categoryLabel(list.category), city.name].join(" · ");
   const header = (
     <>
       <Link href={`/${city.slug}`} className="inline-block text-sm font-semibold text-muted mb-4">
-        &larr; {city.name} lists
+        &larr; {city.is_multi ? "Lists across cities" : `${city.name} lists`}
       </Link>
       <CoverPhoto
         place={cover ? { name: cover.name, neighborhood: cover.neighborhood, googlePlaceId: cover.google_place_id, photoUrl: null } : undefined}

@@ -54,7 +54,12 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 
 export const getCities = cache(async (): Promise<City[]> => {
   const supabase = await createClient();
-  const { data } = await supabase.from("cities_view").select("*").order("is_launched", { ascending: false }).order("name");
+  const { data } = await supabase
+    .from("cities_view")
+    .select("*")
+    .order("is_multi", { ascending: true })
+    .order("is_launched", { ascending: false })
+    .order("name");
   return (data ?? []) as City[];
 });
 
@@ -76,6 +81,7 @@ type ListQuery = {
   ownerIds?: string[];
   ids?: string[];
   tag?: string;
+  category?: string;
   order?: "top" | "new" | "hot" | "updated";
   limit?: number;
   includePrivate?: boolean;
@@ -92,6 +98,7 @@ export async function getListCards(q: ListQuery = {}): Promise<ListCard[]> {
   if (q.ownerIds) query = query.in("owner_id", q.ownerIds.length ? q.ownerIds : ["00000000-0000-0000-0000-000000000000"]);
   if (q.ids) query = query.in("id", q.ids.length ? q.ids : ["00000000-0000-0000-0000-000000000000"]);
   if (q.tag) query = query.contains("tags", [q.tag]);
+  if (q.category) query = query.eq("category", q.category);
   if (q.anchor !== undefined) query = query.eq("is_anchor", q.anchor);
 
   switch (q.order ?? "top") {

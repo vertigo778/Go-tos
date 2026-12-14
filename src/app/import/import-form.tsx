@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { importFromUrl, importTakeout, type ImportResult } from "@/app/actions";
 import type { City } from "@/lib/types";
+import { CategoryField } from "@/components/category-field";
 
 const input = "h-12 px-4 rounded-xl border border-line-2 bg-paper outline-none focus:border-ink w-full";
 
@@ -33,7 +34,7 @@ function CityField({ cities }: { cities: City[] }) {
       <span className="text-sm font-semibold">City</span>
       <select name="city_id" required defaultValue={cities.find((c) => c.is_launched)?.id} className={input}>
         {cities.map((c) => (
-          <option key={c.id} value={c.id}>{c.name}</option>
+          <option key={c.id} value={c.id}>{c.is_multi ? "Many cities (spans more than one)" : c.name}</option>
         ))}
       </select>
       <span className="text-xs text-muted">Places outside this city may not match.</span>
@@ -66,6 +67,7 @@ export function LinkImportForm({ cities }: { cities: City[] }) {
         />
       </label>
       <CityField cities={cities} />
+      <CategoryField className={input} />
       <TitleField placeholder="Defaults to the page's title" />
       <button disabled={pending} className="h-12 rounded-full bg-accent text-white font-semibold">
         {pending ? "Reading the page and matching places… this can take a minute" : "Import as a private draft"}
@@ -85,6 +87,7 @@ export function ImportForm({ cities }: { cities: City[] }) {
         <input type="file" name="file" accept=".csv,text/csv" required className="text-sm" />
       </label>
       <CityField cities={cities} />
+      <CategoryField className={input} />
       <TitleField placeholder="Defaults to the file name" />
       <button disabled={pending} className="h-12 rounded-full bg-accent text-white font-semibold">
         {pending ? "Matching places… this can take a minute" : "Import as a private draft"}

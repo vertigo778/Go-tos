@@ -7,6 +7,8 @@ export type City = {
   tagline: string | null;
   radius_m: number;
   is_launched: boolean;
+  /** The "Many cities" bucket for lists that span cities. */
+  is_multi: boolean;
   lat: number;
   lng: number;
 };
@@ -42,6 +44,7 @@ export type ListRow = {
   title: string;
   description: string | null;
   tags: string[];
+  category: Category;
   is_public: boolean;
   is_anchor: boolean;
   copied_from: string | null;
@@ -94,3 +97,19 @@ export type PlaceSuggestion = {
   name: string;
   secondary: string;
 };
+
+export const CATEGORIES = [
+  ["food", "Food & drink"],
+  ["lodging", "Lodging"],
+  ["things_to_do", "Things to do"],
+  ["nightlife", "Nightlife"],
+  ["shopping", "Shopping"],
+  ["mixed", "Mixed"],
+] as const;
+export type Category = (typeof CATEGORIES)[number][0];
+export function categoryLabel(c: string): string {
+  return CATEGORIES.find(([k]) => k === c)?.[1] ?? "Mixed";
+}
+export function isCategory(c: unknown): c is Category {
+  return CATEGORIES.some(([k]) => k === c);
+}

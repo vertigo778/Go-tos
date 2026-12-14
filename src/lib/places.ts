@@ -58,7 +58,9 @@ const PRICE: Record<string, number> = {
   PRICE_LEVEL_VERY_EXPENSIVE: 4,
 };
 
-function bias(city: Pick<City, "lat" | "lng" | "radius_m">) {
+/** Search bias around a city. The "Many cities" bucket has no center, so no bias. */
+function bias(city: Pick<City, "lat" | "lng" | "radius_m"> & { is_multi?: boolean }) {
+  if (city.is_multi) return undefined;
   return {
     circle: {
       center: { latitude: city.lat, longitude: city.lng },
@@ -106,7 +108,7 @@ export function toDetails(p: GooglePlace): PlaceDetails {
 
 export async function autocomplete(
   input: string,
-  city: Pick<City, "lat" | "lng" | "radius_m">,
+  city: Pick<City, "lat" | "lng" | "radius_m"> & { is_multi?: boolean },
   sessionToken: string,
 ): Promise<PlaceSuggestion[]> {
   type Res = {
@@ -145,7 +147,7 @@ export async function placeDetails(placeId: string, sessionToken?: string): Prom
 /** Best match for a free-text query near a city (used by the Takeout import). */
 export async function searchText(
   query: string,
-  city: Pick<City, "lat" | "lng" | "radius_m">,
+  city: Pick<City, "lat" | "lng" | "radius_m"> & { is_multi?: boolean },
 ): Promise<PlaceDetails | null> {
   const data = await call<{ places?: GooglePlace[] }>("/places:searchText", {
     method: "POST",

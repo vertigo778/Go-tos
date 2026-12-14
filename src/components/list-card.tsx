@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ListCard } from "@/lib/types";
 import { CoverPhoto } from "@/components/preview-tile";
 import { timeAgo } from "@/lib/format";
+import { categoryLabel } from "@/lib/types";
 
 const SWATCHES = ["#D8EBDF", "#F7ECD2", "#E4ECF4", "#F3E3DC", "#E9E4F2", "#DDE4DE"];
 
@@ -16,7 +17,7 @@ export function swatch(seed: string) {
 export function ListCardView({ list, showCity = false, rank }: { list: ListCard; showCity?: boolean; rank?: number }) {
   const href = list.is_public ? listHref(list) : `/lists/${list.id}/edit`;
   const top = list.preview[0];
-  const badge = !list.is_public ? "Draft" : rank ? `#${rank} in ${list.city.name}` : showCity ? list.city.name : null;
+  const badge = !list.is_public ? "Draft" : rank ? `#${rank} ${list.city.slug === "many" ? "across cities" : `in ${list.city.name}`}` : showCity ? list.city.name : null;
   return (
     <Link
       href={href}
@@ -28,11 +29,9 @@ export function ListCardView({ list, showCity = false, rank }: { list: ListCard;
             {badge}
           </span>
         )}
-        {list.tags[0] && (
-          <span className="absolute top-3 right-3 h-7 px-3 rounded-full bg-ink/70 text-[12px] font-semibold text-white inline-flex items-center">
-            {list.tags[0]}
-          </span>
-        )}
+        <span className="absolute top-3 right-3 h-7 px-3 rounded-full bg-ink/70 text-[12px] font-semibold text-white inline-flex items-center">
+          {categoryLabel(list.category)}
+        </span>
       </CoverPhoto>
       <div className="flex flex-col gap-1.5 p-5 flex-1">
         <div className="font-display text-[22px] font-semibold leading-tight">{list.title}</div>

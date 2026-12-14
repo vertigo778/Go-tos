@@ -27,7 +27,7 @@ export function ProfileForm({ profile, cities }: { profile: Profile; cities: Cit
         <span className="text-sm font-semibold">Home city</span>
         <select name="home_city_id" defaultValue={profile.home_city_id ?? ""} className={input}>
           <option value="">None</option>
-          {cities.map((c) => (
+          {cities.filter((c) => !c.is_multi).map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>

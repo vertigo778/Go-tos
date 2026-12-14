@@ -62,7 +62,7 @@ export default async function EditListPage(props: PageProps<"/lists/[id]/edit">)
           <ListFields
             action={updateList.bind(null, list.id)}
             cities={cities}
-            defaults={{ title: list.title, description: list.description, city_id: list.city_id, tags: list.tags }}
+            defaults={{ title: list.title, description: list.description, city_id: list.city_id, tags: list.tags, category: list.category }}
             submitLabel="Save details"
           />
         </aside>

@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import type { ActionResult } from "@/app/actions";
-import type { City } from "@/lib/types";
+import type { Category, City } from "@/lib/types";
+import { CategoryField } from "@/components/category-field";
 
 const input = "h-12 px-4 rounded-xl border border-line-2 outline-none focus:border-ink w-full";
 
@@ -14,7 +15,7 @@ export function ListFields({
 }: {
   action: (prev: ActionResult, form: FormData) => Promise<ActionResult>;
   cities: City[];
-  defaults?: { title: string; description: string | null; city_id: string; tags: string[] };
+  defaults?: { title: string; description: string | null; city_id: string; tags: string[]; category: Category };
   submitLabel: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
@@ -28,10 +29,11 @@ export function ListFields({
         <span className="text-sm font-semibold">City</span>
         <select name="city_id" required defaultValue={defaults?.city_id ?? cities.find((c) => c.is_launched)?.id} className={input}>
           {cities.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
+            <option key={c.id} value={c.id}>{c.is_multi ? "Many cities (spans more than one)" : c.name}</option>
           ))}
         </select>
       </label>
+      <CategoryField defaultValue={defaults?.category} className={input} />
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">What&apos;s this list about?</span>
         <textarea name="description" maxLength={1000} rows={3} defaultValue={defaults?.description ?? ""} placeholder="Your rules: what's in, what's out, how it's ordered." className="px-4 py-3 rounded-xl border border-line-2 outline-none focus:border-ink" />
