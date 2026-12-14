@@ -28,7 +28,7 @@ function alertSoft(message: string) {
 
 /** Outline pill; `primary` is the solid green call to action. */
 const pill = (on: boolean, primary = false) =>
-  `inline-flex items-center gap-1.5 h-11 px-4 rounded-full text-sm font-semibold border ${
+  `inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold border ${
     on
       ? "border-accent-line bg-accent-soft text-accent-ink"
       : primary
@@ -38,7 +38,7 @@ const pill = (on: boolean, primary = false) =>
 
 function voteBtn(on: boolean, up: boolean, compact = false) {
   const color = on ? (up ? "text-accent bg-accent-soft" : "text-down bg-down-soft") : "text-muted bg-transparent hover:bg-sand hover:text-ink";
-  return `${compact ? "w-11 h-9" : "w-11 h-10"} rounded-lg flex items-center justify-center ${color}`;
+  return `${compact ? "w-7 h-7" : "w-9 h-8"} rounded-md flex items-center justify-center ${color}`;
 }
 
 export function VoteControl({
@@ -77,9 +77,9 @@ export function VoteControl({
         <button disabled={disabled} onClick={() => cast(1)} aria-label={label[0]} aria-pressed={vote === 1} className={voteBtn(vote === 1, true)}>
           <UpIcon />
         </button>
-        <span className="flex flex-col items-center min-w-[56px] leading-none">
-          <span className="font-bold text-[15px]">{total}</span>
-          <span className="text-[9px] font-bold tracking-[0.12em] text-muted mt-0.5">SCORE</span>
+        <span className="flex flex-col items-center min-w-[44px] leading-none">
+          <span className="font-bold text-[14px]">{total}</span>
+          <span className="text-[8px] font-bold tracking-[0.12em] text-muted mt-0.5">SCORE</span>
         </span>
         <button disabled={disabled} onClick={() => cast(-1)} aria-label={label[1]} aria-pressed={vote === -1} className={voteBtn(vote === -1, false)}>
           <DownIcon />
@@ -88,13 +88,13 @@ export function VoteControl({
     );
   }
   return (
-    <div className="flex flex-col items-center gap-0.5 shrink-0 rounded-xl border border-line bg-paper px-0.5 py-0.5">
+    <div className="flex items-center shrink-0 rounded-full border border-line bg-paper p-0.5">
       <button disabled={disabled} onClick={() => cast(1)} aria-label={label[0]} aria-pressed={vote === 1} className={voteBtn(vote === 1, true, true)}>
-        <UpIcon />
+        <UpIcon size={14} />
       </button>
-      <span className="text-sm font-bold">{total}</span>
+      <span className="text-[13px] font-bold min-w-[22px] text-center">{total}</span>
       <button disabled={disabled} onClick={() => cast(-1)} aria-label={label[1]} aria-pressed={vote === -1} className={voteBtn(vote === -1, false, true)}>
-        <DownIcon />
+        <DownIcon size={14} />
       </button>
     </div>
   );
@@ -190,24 +190,26 @@ export function PlaceSaveButtons({
     });
   };
   const btn = (active: boolean, color: string) =>
-    `h-8 px-2.5 rounded-full border text-[13px] font-semibold inline-flex items-center gap-1 ${active ? color : "border-line bg-paper text-muted hover:text-ink hover:border-line-2"}`;
+    `h-7 w-7 rounded-full border text-[13px] inline-flex items-center justify-center ${active ? color : "border-line bg-paper text-muted hover:text-ink hover:border-line-2"}`;
   return (
-    <div className="flex gap-1.5">
+    <div className="flex gap-1">
       <button
         aria-pressed={on.favorites}
         aria-label={`${on.favorites ? "Remove" : "Add"} ${placeName} ${on.favorites ? "from" : "to"} Favorites`}
+        title={on.favorites ? "In your Favorites" : "Add to Favorites"}
         onClick={() => toggle("favorites")}
         className={btn(on.favorites, "border-heat-soft bg-heat-soft text-heat")}
       >
-        <span aria-hidden>{on.favorites ? "♥" : "♡"}</span> Favorite
+        <span aria-hidden>{on.favorites ? "♥" : "♡"}</span>
       </button>
       <button
         aria-pressed={on.want_to_go}
         aria-label={`${on.want_to_go ? "Remove" : "Add"} ${placeName} ${on.want_to_go ? "from" : "to"} Want to Go`}
+        title={on.want_to_go ? "In your Want to Go" : "Add to Want to Go"}
         onClick={() => toggle("want_to_go")}
         className={btn(on.want_to_go, "border-accent-line bg-accent-soft text-accent-ink")}
       >
-        <span aria-hidden>⚑</span> Want to go
+        <span aria-hidden>⚑</span>
       </button>
     </div>
   );
