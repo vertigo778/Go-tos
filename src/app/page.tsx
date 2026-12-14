@@ -22,7 +22,7 @@ export default async function Home() {
       <section aria-labelledby="about-gotos" className="relative -mx-6 -mt-10 mb-14">
         <CoverPhoto place={cover} color="var(--color-bg)" className="h-[300px] sm:h-[400px]">
           <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/55 to-bg/30" />
-          <div className="absolute inset-0 bg-gradient-to-r from-bg/70 via-transparent to-bg/70" />
+          <div className="absolute inset-0 bg-gradient-to-r from-bg via-transparent to-bg" />
         </CoverPhoto>
         <div className="relative -mt-28 sm:-mt-36 px-6 text-center">
           <h1 id="about-gotos" className="font-display text-[28px] sm:text-[40px] font-semibold leading-[1.25] tracking-tight text-ink">
