@@ -68,9 +68,12 @@ export default async function DashboardPage(props: PageProps<"/me">) {
             <Link href="/settings" className="text-muted underline">Settings</Link>
           </div>
         </div>
-        <div className="flex gap-2.5">
-          <Link href="/import" className="h-11 px-4 rounded-full border border-line-2 text-sm font-semibold inline-flex items-center">
-            Import a list
+        <div className="flex flex-wrap gap-2.5">
+          <Link href="/import/link" className="h-11 px-4 rounded-full border border-line-2 bg-paper text-sm font-semibold inline-flex items-center">
+            Import from a link
+          </Link>
+          <Link href="/import/google-maps" className="h-11 px-4 rounded-full border border-line-2 bg-paper text-sm font-semibold inline-flex items-center">
+            Import from Google Maps
           </Link>
           <Link href="/lists/new" className="h-11 px-4 rounded-full bg-accent text-white hover:text-white text-sm font-semibold inline-flex items-center gap-1.5">
             <PlusIcon /> New list

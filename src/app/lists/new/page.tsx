@@ -15,8 +15,9 @@ export default async function NewListPage() {
     <main className="mx-auto max-w-[560px] px-6 pt-10 pb-16">
       <h1 className="font-display text-4xl font-bold tracking-tight mb-2">New list</h1>
       <p className="text-ink-2 mb-8">
-        Start with a title and a city; you&apos;ll add places next. Already keep lists in Google Maps?{" "}
-        <Link href="/import" className="text-accent font-semibold">Import one</Link>.
+        Start with a title and a city; you&apos;ll add places next. Already have one?{" "}
+        <Link href="/import/google-maps" className="text-accent font-semibold">Import from Google Maps</Link> or{" "}
+        <Link href="/import/link" className="text-accent font-semibold">from a link</Link>.
       </p>
       <ListFields action={createList} cities={cities} submitLabel="Create and add places" />
     </main>

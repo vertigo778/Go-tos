@@ -143,6 +143,7 @@ try {
   await page.getByText("Saved", { exact: true }).first().waitFor();
   await page.getByRole("button", { name: /Remove Grand Central Market/ }).click();
   await page.locator("ol li [data-place-name]", { hasText: "Grand Central Market" }).waitFor({ state: "detached" });
+  await sleep(800);
   await page.reload();
   if ((await page.getByLabel("List title").inputValue()) !== "Coffee, eggs and a view") throw new Error("inline title not saved");
   if ((await page.locator("ol li [data-place-name]", { hasText: "Grand Central Market" }).count()) !== 0) throw new Error("remove not saved");
@@ -165,8 +166,8 @@ try {
   );
   const csv2 = path.join(OUT, "Chicago eats.csv");
   fs.writeFileSync(csv2, "Title,Note,URL,Tags,Comment\nSome Chicago Spot,,https://www.google.com/maps/place/Some+Chicago+Spot,,\n");
-  await page.goto(`${BASE}/import`);
-  const gmaps = page.getByRole("region", { name: "From Google Maps" });
+  await page.goto(`${BASE}/import/google-maps`);
+  const gmaps = page.getByRole("main");
   const csv3 = path.join(OUT, "Favorite places.csv");
   fs.writeFileSync(csv3, 'Title,Note,URL,Tags,Comment\nGrand Central Market,,"https://www.google.com/maps/place/Grand+Central+Market/@34.0508,-118.2489,17z",,\n');
   await gmaps.locator("input[type=file]").setInputFiles([csvPath, csv2, csv3]);
