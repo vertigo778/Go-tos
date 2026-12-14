@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { getCities, getFollowingIds, getListCards, getViewer } from "@/lib/data";
 import { ListGrid } from "@/components/list-card";
+import { defaultCity } from "@/lib/city-guess";
 
 export default async function Home() {
   const [viewer, cities] = await Promise.all([getViewer(), getCities()]);
-  const homeCity = cities.find((c) => c.id === viewer?.profile.home_city_id) ?? cities.find((c) => c.is_launched) ?? cities[0];
+  const homeCity = defaultCity(cities, viewer?.profile.home_city_id);
   const following = viewer ? await getFollowingIds(viewer.id) : [];
 
   const [fromFollowing, hotInCity, fresh] = await Promise.all([

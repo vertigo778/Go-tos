@@ -33,7 +33,7 @@ export default async function ImportPage() {
           </li>
           <li>Create the export and download the zip when Google emails you.</li>
           <li>Unzip it. Each list is a CSV in <code className="bg-sand px-1 rounded">Takeout/Saved/</code>, such as &ldquo;Want to go.csv&rdquo;.</li>
-          <li>Upload one here. It becomes a private draft you can edit before publishing.</li>
+          <li>Upload one or all of them here. Each becomes a private draft you can edit before publishing.</li>
         </ol>
         <ImportForm cities={cities} />
       </section>

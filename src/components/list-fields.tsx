@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import type { ActionResult } from "@/app/actions";
 import type { Category, City } from "@/lib/types";
 import { CategoryField } from "@/components/category-field";
+import { defaultCity } from "@/lib/city-guess";
 
 const input = "h-12 px-4 rounded-xl border border-line-2 outline-none focus:border-ink w-full";
 
@@ -27,7 +28,7 @@ export function ListFields({
       </label>
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">City</span>
-        <select name="city_id" required defaultValue={defaults?.city_id ?? cities.find((c) => c.is_launched)?.id} className={input}>
+        <select name="city_id" required defaultValue={defaults?.city_id ?? defaultCity(cities)?.id} className={input}>
           {cities.map((c) => (
             <option key={c.id} value={c.id}>{c.is_multi ? "Many cities (spans more than one)" : c.name}</option>
           ))}

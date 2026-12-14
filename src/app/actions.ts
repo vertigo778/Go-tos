@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getCityById, getViewer } from "@/lib/data";
+import { getCities, getCityById, getViewer } from "@/lib/data";
+import { cityForPoints, cityFromName } from "@/lib/city-guess";
 import { listSlug } from "@/lib/slug";
 import { placeDetails, placesEnabled, searchText, type PlaceDetails } from "@/lib/places";
 import { listNameFromFilename, parseTakeoutCsv } from "@/lib/takeout";
@@ -395,7 +396,7 @@ export async function signOut() {
 // ---------------------------------------------------------------------------
 // Google Maps (Takeout CSV) import
 // ---------------------------------------------------------------------------
-export type ImportResult = ActionResult & { listId?: string; matched?: number; unmatched?: string[] };
+export type ImportResult = ActionResult & { listId?: string; matched?: number; unmatched?: string[]; cityName?: string };
 
 async function matchRow(
   row: { title: string; lat: number | null; lng: number | null; address?: string | null },
@@ -423,8 +424,6 @@ export async function importTakeout(_prev: ImportResult, form: FormData): Promis
   const cityId = String(form.get("city_id") ?? "");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a CSV file from your Takeout export" };
   if (file.size > 1_000_000) return { error: "That file is over 1 MB. Saved lists are usually much smaller." };
-  const city = await getCityById(cityId);
-  if (!city) return { error: "Pick a city" };
 
   let rows;
   try {
@@ -434,6 +433,11 @@ export async function importTakeout(_prev: ImportResult, form: FormData): Promis
   }
   if (rows.length === 0) return { error: "No places found in that file" };
   rows = rows.slice(0, 100);
+
+  const city = cityId === "auto" ? await guessCity(file.name, rows) : await getCityById(cityId);
+  if (!city) {
+    return { error: cityId === "auto" ? "We couldn't tell which city this list is for. Pick one and try again." : "Pick a city" };
+  }
 
   const title = String(form.get("title") || "").trim() || listNameFromFilename(file.name);
   const supabase = await createClient();
@@ -471,7 +475,24 @@ export async function importTakeout(_prev: ImportResult, form: FormData): Promis
     }
   }
   revalidatePath(`/u/${viewer.profile.username}`);
-  return { listId: list.id, matched: position, unmatched };
+  return { listId: list.id, matched: position, unmatched, cityName: city.name };
+}
+
+/**
+ * Work out a Takeout list's city: a city named in the file name, else where
+ * its places are (pins in the URLs, or up to 3 Google lookups).
+ */
+async function guessCity(fileName: string, rows: { title: string; lat: number | null; lng: number | null }[]): Promise<City | null> {
+  const cities = await getCities();
+  const named = cityFromName(fileName, cities);
+  if (named) return named;
+  const points = rows.filter((r) => r.lat != null && r.lng != null).map((r) => ({ lat: r.lat!, lng: r.lng! }));
+  if (points.length < 3 && placesEnabled()) {
+    const sample = rows.filter((r) => r.lat == null && r.title).slice(0, 3 - points.length);
+    const found = await Promise.all(sample.map((r) => searchText(r.title, { lat: 0, lng: 0, radius_m: 0, is_multi: true }).catch(() => null)));
+    for (const d of found) if (d?.lat != null && d.lng != null) points.push({ lat: d.lat, lng: d.lng });
+  }
+  return cityForPoints(points, cities);
 }
 
 /**
@@ -496,7 +517,11 @@ export async function importFromUrl(_prev: ImportResult, form: FormData): Promis
   }
 
   const typed = String(form.get("title") || "").trim();
-  const title = (typed || found.title || `Imported from ${page.url.hostname}`).slice(0, 120);
+  const sourceName = (found.siteName ?? page.url.hostname.replace(/^www\./, "")).slice(0, 200);
+  // Credit the source in the default title: "The 38 Best Restaurants in Los Angeles - from Eater LA".
+  const suffix = ` - from ${sourceName}`;
+  const base = found.title || `Imported list`;
+  const title = (typed || `${base.slice(0, Math.max(3, 120 - suffix.length))}${suffix}`).slice(0, 120);
   const supabase = await createClient();
   const { data: list, error } = await supabase
     .from("lists")
@@ -509,7 +534,7 @@ export async function importFromUrl(_prev: ImportResult, form: FormData): Promis
       category: formCategory(form),
       is_public: false,
       source_url: page.url.toString().slice(0, 2000),
-      source_name: (found.siteName ?? page.url.hostname.replace(/^www\./, "")).slice(0, 200),
+      source_name: sourceName,
     })
     .select("id")
     .single();

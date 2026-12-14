@@ -155,3 +155,35 @@ describe("isPrivate", () => {
     expect(isPrivate("2606:4700::1111")).toBe(false);
   });
 });
+
+import { cityForPoints, cityFromName } from "@/lib/city-guess";
+import type { City } from "@/lib/types";
+
+const city = (slug: string, name: string, lat: number, lng: number, extra: Partial<City> = {}): City => ({
+  id: slug, slug, name, region: null, country: "USA", tagline: null, radius_m: 30000, is_launched: true, is_multi: false, lat, lng, ...extra,
+});
+const CITIES = [
+  city("los-angeles", "Los Angeles", 34.05, -118.24),
+  city("chicago", "Chicago", 41.88, -87.63),
+  city("new-york", "New York", 40.75, -73.99),
+  city("many", "Many cities", 0, 0, { is_multi: true }),
+];
+
+describe("city guessing", () => {
+  it("reads a city from a file name, including nicknames", () => {
+    expect(cityFromName("Chicago food.csv", CITIES)?.slug).toBe("chicago");
+    expect(cityFromName("NYC pizza.csv", CITIES)?.slug).toBe("new-york");
+    expect(cityFromName("LA tacos.csv", CITIES)?.slug).toBe("los-angeles");
+    expect(cityFromName("Want to go.csv", CITIES)).toBeNull();
+    expect(cityFromName("Palace hotels.csv", CITIES)).toBeNull();
+  });
+
+  it("picks the city most places are in, or Many cities when they spread out", () => {
+    const la = { lat: 34.07, lng: -118.3 };
+    const chi = { lat: 41.9, lng: -87.65 };
+    expect(cityForPoints([la, la, la, chi], CITIES)?.slug).toBe("los-angeles");
+    expect(cityForPoints([la, chi], CITIES)?.slug).toBe("many");
+    expect(cityForPoints([{ lat: 48.85, lng: 2.35 }], CITIES)?.slug).toBe("many");
+    expect(cityForPoints([], CITIES)).toBeNull();
+  });
+});

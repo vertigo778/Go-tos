@@ -146,13 +146,17 @@ try {
     csvPath,
     'Title,Note,URL,Tags,Comment\nThe Getty,Gardens,"https://www.google.com/maps/place/The+Getty/@34.078,-118.474,17z",,\nGrand Central Market,,https://www.google.com/maps/place/Grand+Central+Market,,\nNowhere Real Cafe,,https://www.google.com/maps/place/Nowhere,,\n',
   );
+  const csv2 = path.join(OUT, "Chicago eats.csv");
+  fs.writeFileSync(csv2, "Title,Note,URL,Tags,Comment\nSome Chicago Spot,,https://www.google.com/maps/place/Some+Chicago+Spot,,\n");
   await page.goto(`${BASE}/import`);
-  await page.locator("input[type=file]").setInputFiles(csvPath);
-  await page.getByRole("region", { name: "From Google Maps" }).getByRole("button", { name: /Import as a private draft/ }).click();
-  await page.getByText("Imported 2 places").waitFor();
-  await page.getByText(/Nowhere Real Cafe/).waitFor();
+  const gmaps = page.getByRole("region", { name: "From Google Maps" });
+  await gmaps.locator("input[type=file]").setInputFiles([csvPath, csv2]);
+  await gmaps.getByRole("button", { name: /Import as private drafts/ }).click();
+  const progress = page.getByRole("list", { name: "Import progress" });
+  await progress.getByText("Imported 2 places · Los Angeles · 1 not matched").waitFor();
+  await progress.getByText(/Imported 0 places · Chicago/).waitFor();
   await shot("06-import");
-  step("Takeout import matches 2 of 3 and reports the miss");
+  step("bulk Takeout import detects each file's city and reports misses");
 
   // Profile
   await page.goto(`${BASE}/settings`);

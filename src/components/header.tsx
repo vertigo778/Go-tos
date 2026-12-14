@@ -3,6 +3,7 @@ import { getCities, getViewer } from "@/lib/data";
 import { Avatar } from "@/components/avatar";
 import { PlusIcon, SearchIcon } from "@/components/icons";
 import { NavLinks } from "@/components/nav-links";
+import { defaultCity } from "@/lib/city-guess";
 
 export function Logo({ className = "text-[26px]" }: { className?: string }) {
   return (
@@ -14,7 +15,7 @@ export function Logo({ className = "text-[26px]" }: { className?: string }) {
 
 export async function Header() {
   const [viewer, cities] = await Promise.all([getViewer(), getCities()]);
-  const home = cities.find((c) => c.id === viewer?.profile.home_city_id) ?? cities.find((c) => c.is_launched) ?? cities[0];
+  const home = defaultCity(cities, viewer?.profile.home_city_id);
   const links = [
     ...(home ? [{ href: `/${home.slug}`, label: home.name }] : []),
     { href: "/cities", label: "Explore" },
