@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCities, getCity, getCityMakers, getCityStats, getCityTags, getListCards } from "@/lib/data";
+import { getCities, getCity, getCityListCounts, getCityMakers, getCityStats, getCityTags, getListCards } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { Avatar } from "@/components/avatar";
 import { ListGrid, listHref, swatch } from "@/components/list-card";
@@ -31,15 +31,20 @@ export default async function CityPage(props: PageProps<"/[city]">) {
   const city = await getCity(slug);
   if (!city) notFound();
 
-  const [stats, anchors, lists, tags, makers, cities] = await Promise.all([
+  const [stats, anchors, lists, tags, makers, cities, counts] = await Promise.all([
     getCityStats(city.id),
     getListCards({ cityId: city.id, anchor: true, limit: 1 }),
     getListCards({ cityId: city.id, tag, category: cat, order: sort, limit: 30 }),
     getCityTags(city.id),
     getCityMakers(city.id),
     getCities(),
+    getCityListCounts(),
   ]);
   const anchor = anchors[0];
+  // Cities people have actually made lists for, busiest first (plus this one).
+  const active = cities
+    .filter((c) => (counts.get(c.id) ?? 0) > 0 || c.id === city.id)
+    .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
   const bios = await getBios(makers.map((m) => m.profile_id));
   const cover = anchor?.preview.find((p) => p.photoUrl) ?? lists.flatMap((l) => l.preview).find((p) => p.photoUrl);
 
@@ -73,19 +78,17 @@ export default async function CityPage(props: PageProps<"/[city]">) {
           </div>
         </div>
       </CoverPhoto>
-      {cities.length > 1 && (
-        <nav aria-label="Cities" className="flex flex-wrap gap-2 mt-4">
-          {cities.map((c) =>
-            c.is_launched ? (
-              <Link key={c.id} href={`/${c.slug}`} className={chip(c.id === city.id)}>
-                {c.name}
-              </Link>
-            ) : (
-              <span key={c.id} className="h-9 px-3.5 rounded-full text-sm font-semibold inline-flex items-center border border-line text-faint">
-                {c.name} · soon
-              </span>
-            ),
-          )}
+      {active.length > 0 && (
+        <nav aria-label="Cities with lists" className="flex flex-wrap gap-2 mt-4">
+          {active.map((c) => (
+            <Link key={c.id} href={`/${c.slug}`} className={chip(c.id === city.id)}>
+              {c.name}
+              <span className={`ml-1.5 text-xs ${c.id === city.id ? "text-white/80" : "text-muted"}`}>{counts.get(c.id) ?? 0}</span>
+            </Link>
+          ))}
+          <Link href="/cities" className="h-9 px-3.5 rounded-full text-sm font-semibold inline-flex items-center text-accent">
+            All cities &rarr;
+          </Link>
         </nav>
       )}
 

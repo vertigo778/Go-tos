@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getCities } from "@/lib/data";
+import { getCities, getCityListCounts } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Explore cities", alternates: { canonical: "/cities" } };
 
 export default async function CitiesPage() {
-  const cities = await getCities();
+  const [all, counts] = await Promise.all([getCities(), getCityListCounts()]);
+  const n = (id: string) => counts.get(id) ?? 0;
+  const cities = [...all].sort((a, b) => n(b.id) - n(a.id) || Number(a.is_multi) - Number(b.is_multi) || a.name.localeCompare(b.name));
   return (
     <main className="mx-auto max-w-[1200px] px-6 pt-10 pb-16">
       <h1 className="font-display text-4xl font-bold tracking-tight mb-8">Explore cities</h1>
@@ -14,7 +16,9 @@ export default async function CitiesPage() {
           <Link key={c.id} href={`/${c.slug}`} className="p-6 rounded-[var(--radius-card)] bg-[#12281e] text-white hover:text-white">
             <div className="text-sm text-[#9fe3c4] tracking-[0.12em] uppercase text-[12px] font-semibold mb-2">{[c.region, c.country].filter(Boolean).join(", ")}</div>
             <div className="font-display text-3xl font-bold">{c.name}</div>
-            {!c.is_launched && <div className="text-sm text-[#D4D4D8] mt-2">Coming soon: early Keepers welcome</div>}
+            <div className="text-sm text-white/75 mt-2">
+              {n(c.id) > 0 ? `${n(c.id)} ${n(c.id) === 1 ? "list" : "lists"}` : "No lists yet. Be the first."}
+            </div>
           </Link>
         ))}
       </div>

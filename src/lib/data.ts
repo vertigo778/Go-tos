@@ -69,6 +69,15 @@ export const getCity = cache(async (slug: string): Promise<City | null> => {
   return (data as City) ?? null;
 });
 
+/** Public list count per city id (cities with none are left out). */
+export const getCityListCounts = cache(async (): Promise<Map<string, number>> => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("lists").select("city_id").eq("is_public", true).limit(10000);
+  const counts = new Map<string, number>();
+  for (const r of data ?? []) counts.set(r.city_id as string, (counts.get(r.city_id as string) ?? 0) + 1);
+  return counts;
+});
+
 export async function getCityById(id: string): Promise<City | null> {
   const supabase = await createClient();
   const { data } = await supabase.from("cities_view").select("*").eq("id", id).maybeSingle();
