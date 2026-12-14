@@ -15,9 +15,9 @@ const newsreader = Newsreader({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "Go-Tos: the best of every city, by the people who know it", template: "%s · Go-Tos" },
+  title: { default: "Go-Tos · Social travel diary and place discovery", template: "%s · Go-Tos" },
   description:
-    "Public lists of the best restaurants, hotels and things to do in every city. Voted on by the community, list by list and pick by pick.",
+    "Your social travel diary. Keep the places you love, discover where to go next, and vote on the best restaurants, hotels and things to do in every city.",
   openGraph: { siteName: "Go-Tos", type: "website" },
 };
 
@@ -31,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div className="mx-auto max-w-[1200px] px-6 py-10 flex flex-wrap gap-8 justify-between">
             <div className="max-w-[420px]">
               <Logo className="text-2xl" />
-              <p className="font-display italic text-lg text-ink-2 mt-2">The best of every city, decided by the people who know it.</p>
+              <p className="font-display italic text-lg text-ink-2 mt-2">Social travel diary and place discovery.</p>
               <p className="text-sm text-muted mt-2">Lists only. No star ratings, no paid placement. A pick can never be bought.</p>
             </div>
             <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted content-start">

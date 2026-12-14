@@ -39,7 +39,7 @@ export default async function Home() {
             >
               {viewer ? "Make a list" : "Get started, it’s free!"}
             </Link>
-            <p className="text-sm text-muted">The social network for city lists.</p>
+            <p className="text-sm text-muted">Your social travel diary. Remember where you&apos;ve been, discover where to go next.</p>
           </div>
         </div>
 
