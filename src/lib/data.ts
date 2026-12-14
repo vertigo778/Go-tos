@@ -9,7 +9,7 @@ const LIST_CARD_SELECT = `
   *,
   owner:profiles!lists_owner_id_fkey(username, display_name, avatar_url),
   city:cities!lists_city_id_fkey(slug, name),
-  list_entries(position, place:places(name, google_place_id, place_media(photo_path)))
+  list_entries(position, place:places(name, neighborhood, google_place_id, place_media(photo_path)))
 `;
 
 type RawCard = ListRow & {
@@ -17,7 +17,7 @@ type RawCard = ListRow & {
   city: ListCard["city"];
   list_entries: {
     position: number;
-    place: { name: string; google_place_id: string | null; place_media: { photo_path: string | null } | null } | null;
+    place: { name: string; neighborhood: string | null; google_place_id: string | null; place_media: { photo_path: string | null } | null } | null;
   }[];
 };
 
@@ -33,6 +33,7 @@ function toCard(r: RawCard): ListCard {
       .slice(0, 3)
       .map((e) => ({
         name: e.place?.name ?? "",
+        neighborhood: e.place?.neighborhood ?? null,
         googlePlaceId: e.place?.google_place_id ?? null,
         photoUrl: photoUrl(e.place?.place_media?.photo_path),
       })),

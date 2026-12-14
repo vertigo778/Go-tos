@@ -6,6 +6,8 @@ import { Avatar } from "@/components/avatar";
 import { Comments } from "@/components/comments";
 import { InlineListText } from "@/components/inline-list-text";
 import { ListBody } from "@/components/list-body";
+import { swatch } from "@/components/list-card";
+import { CoverPhoto } from "@/components/preview-tile";
 import { PublishControls } from "@/components/publish-controls";
 import { CopyButton, FollowButton, SaveButton, VoteControl } from "@/components/social-buttons";
 import { survivalRate, timeAgo } from "@/lib/format";
@@ -61,12 +63,28 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
     })),
   };
 
+  const cover = entries.find((e) => !e.is_flagged && e.place.google_place_id)?.place;
+  const eyebrow = [list.tags[0], city.name].filter(Boolean).join(" · ");
   const header = (
     <>
-      <div className="text-sm text-muted mb-3">
-        <Link href={`/${city.slug}`} className="text-muted">{city.name}</Link>
-        {list.tags[0] && <> / {list.tags[0]}</>}
-      </div>
+      <Link href={`/${city.slug}`} className="inline-block text-sm font-semibold text-muted mb-4">
+        &larr; {city.name} lists
+      </Link>
+      <CoverPhoto
+        place={cover ? { name: cover.name, neighborhood: cover.neighborhood, googlePlaceId: cover.google_place_id, photoUrl: null } : undefined}
+        color={swatch(list.title)}
+        className="h-40 sm:h-48 rounded-[var(--radius-card)] mb-5"
+      >
+        <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+        <span className="absolute left-4 bottom-4 h-7 px-3 rounded-full bg-paper/95 text-[11px] font-bold tracking-[0.12em] uppercase inline-flex items-center">
+          {eyebrow}
+        </span>
+        {list.is_anchor && (
+          <span className="absolute right-4 top-4 h-7 px-3 rounded-full bg-gold-soft text-gold text-[11px] font-bold tracking-[0.1em] uppercase inline-flex items-center">
+            The canon
+          </span>
+        )}
+      </CoverPhoto>
       {!list.is_public && (
         <div className="mb-4 rounded-xl bg-accent-wash border border-accent-line px-4 py-3 text-sm flex flex-wrap items-center gap-3">
           <span className="flex-1">Only you can see this list until you publish it.</span>
@@ -76,13 +94,13 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
       {isOwner ? (
         <>
           <h1 className="sr-only">{list.title}</h1>
-          <InlineListText listId={list.id} field="title" initial={list.title} className="font-display text-[34px] md:text-[40px] leading-[1.1] tracking-tight font-bold" />
-          <InlineListText listId={list.id} field="description" initial={list.description ?? ""} className="text-[16px] leading-relaxed text-ink-2" />
+          <InlineListText listId={list.id} field="title" initial={list.title} className="font-display text-[38px] md:text-[46px] leading-[1.02] tracking-tight font-extrabold" />
+          <InlineListText listId={list.id} field="description" initial={list.description ?? ""} className="font-display italic text-[19px] leading-snug text-ink-2" />
         </>
       ) : (
         <>
-          <h1 className="font-display text-[34px] md:text-[40px] leading-[1.1] tracking-tight font-bold mb-3">{list.title}</h1>
-          {list.description && <p className="text-[16px] leading-relaxed text-ink-2 mb-4">{list.description}</p>}
+          <h1 className="font-display text-[38px] md:text-[46px] leading-[1.02] tracking-tight font-extrabold mb-3">{list.title}</h1>
+          {list.description && <p className="font-display italic text-[19px] leading-snug text-ink-2 mb-4">{list.description}</p>}
         </>
       )}
       {d.copiedFrom && (
@@ -90,28 +108,33 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
           Remixed from <Link href={`/${d.copiedFrom.city_slug}/${d.copiedFrom.slug}`} className="underline">{d.copiedFrom.title}</Link>
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <Link href={`/u/${owner.username}`} className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5 mt-2 mb-4">
+        <VoteControl kind="list" id={list.id} score={list.score} initial={vs.listVote} />
+        <SaveButton listId={list.id} initial={vs.saved} cityName={city.name} />
+        <CopyButton listId={list.id} signedIn={!!viewer} />
+        {isOwner && (
+          <Link href={`/lists/${list.id}/edit`} className="inline-flex items-center h-11 px-4 rounded-full border border-line-2 bg-paper text-sm font-semibold">
+            Tags &amp; settings
+          </Link>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 py-3 border-y border-line mb-3">
+        <Link href={`/u/${owner.username}`} className="flex items-center gap-2.5 flex-1 min-w-0 hover:text-ink">
           <Avatar name={owner.display_name} url={owner.avatar_url} seed={owner.id} />
-          <span className="flex flex-col">
-            <span className="font-semibold">{owner.display_name}</span>
+          <span className="flex flex-col min-w-0">
+            <span className="font-semibold truncate">{owner.display_name}</span>
             <span className="text-[13px] text-muted">
-              Updated {timeAgo(list.updated_at)} · {entries.length} {entries.length === 1 ? "place" : "places"}
+              @{owner.username} · {stats.follower_count.toLocaleString("en-US")} {stats.follower_count === 1 ? "follower" : "followers"}
             </span>
           </span>
         </Link>
         {!isOwner && <FollowButton profileId={owner.id} initial={vs.followsOwner} />}
       </div>
-      <div className="flex flex-wrap items-center gap-2.5 mb-2">
-        <VoteControl kind="list" id={list.id} score={list.score} initial={vs.listVote} />
-        <SaveButton listId={list.id} initial={vs.saved} cityName={city.name} />
-        <CopyButton listId={list.id} signedIn={!!viewer} />
-        {isOwner && (
-          <Link href={`/lists/${list.id}/edit`} className="inline-flex items-center h-11 px-4 rounded-full border border-line-2 text-sm font-semibold">
-            Tags &amp; settings
-          </Link>
-        )}
-      </div>
+      <p className="text-[13px] text-muted leading-relaxed">
+        {entries.length} {entries.length === 1 ? "place" : "places"} · {list.save_count.toLocaleString("en-US")}{" "}
+        {list.save_count === 1 ? "save" : "saves"} · Updated {timeAgo(list.updated_at)} · Ranked live by Keeper votes. Downvoted picks
+        sink, and enough downvotes vote a place off entirely.
+      </p>
       {list.tags.length > 0 && (
         <div className="flex flex-wrap gap-2 mt-3">
           {list.tags.map((t) => (
@@ -127,11 +150,11 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
   const footer = (
     <>
       {survival != null && (
-        <div className="mt-8 p-5 rounded-2xl border border-line">
-          <div className="text-[13px] text-muted mb-1">Survival rate</div>
-          <div className="font-display text-[28px] font-bold">{survival}%</div>
-          <p className="mt-1.5 text-sm leading-normal text-ink-2">
-            of {owner.display_name.split(" ")[0]}&apos;s picks across {stats.list_count} {stats.list_count === 1 ? "list" : "lists"} have held up under community votes.
+        <div className="mt-8 p-5 rounded-[var(--radius-card)] border border-line bg-paper">
+          <div className="font-display text-[30px] font-extrabold text-accent">{survival}% picks survive</div>
+          <p className="mt-1 text-sm leading-normal text-ink-2">
+            {owner.display_name.split(" ")[0]}&apos;s track record: of their picks across {stats.list_count}{" "}
+            {stats.list_count === 1 ? "list" : "lists"}, this share has held up under Keeper votes.
           </p>
         </div>
       )}

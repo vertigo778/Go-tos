@@ -57,13 +57,13 @@ try {
   await page.getByRole("button", { name: "Upvote list" }).click();
   await page.getByRole("button", { name: "This belongs" }).first().click();
   await page.getByRole("button", { name: "Follow", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save this list", exact: true }).click();
   await page.getByLabel("Add a comment").fill("Adding Sonoratown to my March trip.");
   await page.getByRole("button", { name: "Post" }).click();
   await page.getByText("Adding Sonoratown to my March trip.").waitFor();
   await sleep(500);
   await page.reload();
-  const listScore = await page.locator("button[aria-label='Upvote list'] + span").innerText();
+  const listScore = await page.locator("button[aria-label='Upvote list'] + span > span").first().innerText();
   if (listScore !== "4") throw new Error(`list score after vote = ${listScore}, want 4`);
   if ((await page.getByRole("button", { name: "Upvote list" }).getAttribute("aria-pressed")) !== "true") throw new Error("list vote not persisted");
   if ((await page.getByRole("button", { name: "This belongs" }).first().getAttribute("aria-pressed")) !== "true") throw new Error("entry vote not persisted");
@@ -81,7 +81,7 @@ try {
   step("dashboard shows people you follow");
 
   await page.goto(`${BASE}/`);
-  await page.getByRole("heading", { name: "From makers you follow" }).waitFor();
+  await page.getByRole("heading", { name: "From Keepers you follow" }).waitFor();
   await page.getByText("My LA taco go-tos").first().waitFor();
   await shot("03-home-feed");
   step("home feed shows followed maker's list");
@@ -134,7 +134,7 @@ try {
 
   // Copy Maya's list
   await page.goto(`${BASE}/los-angeles/my-la-taco-go-tos-mk3f`);
-  await page.getByRole("button", { name: "Make it yours" }).click();
+  await page.getByRole("button", { name: "Remix it" }).click();
   await page.waitForURL(/\/edit\?copied=1/);
   await page.getByText("Copied.").waitFor();
   if ((await page.getByLabel("Note").count()) !== 8) throw new Error("copy missing entries");

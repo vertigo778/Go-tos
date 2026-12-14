@@ -8,7 +8,7 @@ import { PlaceMap, type MapPin } from "@/components/place-map";
 import { PlacePicker } from "@/components/place-picker";
 import { VoteControl } from "@/components/social-buttons";
 import { usePlaceExtras } from "@/components/use-place-photo";
-import { placeMeta } from "@/lib/format";
+import { priceLabel } from "@/lib/format";
 import type { Entry } from "@/lib/types";
 
 /**
@@ -161,9 +161,9 @@ export function ListBody({
               key={o}
               aria-pressed={order === o}
               onClick={() => setOrder(o)}
-              className={`px-3 py-1.5 rounded-full font-semibold ${order === o ? "bg-ink text-white" : "bg-sand text-ink"}`}
+              className={`px-3.5 py-1.5 rounded-full font-semibold border ${order === o ? "bg-accent-soft text-accent-ink border-accent-line" : "bg-paper text-ink-2 border-line"}`}
             >
-              {o === "maker" ? "Maker's order" : "Community order"}
+              {o === "maker" ? "Owner's order" : "Ranked by votes"}
             </button>
           ))}
         </div>
@@ -178,7 +178,7 @@ export function ListBody({
             <button className="text-sm font-semibold text-muted" onClick={() => setShowFlagged((s) => !s)}>
               {showFlagged ? "Hide" : "Show"} {flagged.length} {flagged.length === 1 ? "pick" : "picks"} the community voted off
             </button>
-            {showFlagged && <ol className="list-none p-0 m-0 opacity-70">{flagged.map(row)}</ol>}
+            {showFlagged && <ol className="list-none p-0 m-0">{flagged.map(row)}</ol>}
           </div>
         )}
         {footer}
@@ -207,6 +207,9 @@ function EntryRow({
   edit?: { canMove: boolean; first: boolean; last: boolean; onMove: (d: -1 | 1) => void; onRemove: () => void };
 }) {
   const { photo, rating, ratingCount } = usePlaceExtras(e.place.google_place_id);
+  const votes = e.upvotes + e.downvotes;
+  const keeperPct = votes >= 3 ? Math.round((e.upvotes / votes) * 100) : null;
+  const meta = [e.place.primary_type, priceLabel(e.place.price_level)].filter(Boolean).join(" · ");
   return (
     <li
       id={`entry-${e.id}`}
@@ -215,43 +218,56 @@ function EntryRow({
       onClick={(ev) => {
         if (!(ev.target as HTMLElement).closest("a,button,input,textarea")) onSelect();
       }}
-      className={`flex gap-3.5 items-start px-3 py-4 border-b border-line rounded-xl cursor-pointer transition-colors ${on ? "bg-accent-wash" : hot ? "bg-sand/60" : ""}`}
+      className={`flex gap-3 sm:gap-4 items-start px-3 py-5 border-b border-line rounded-[var(--radius-card)] cursor-pointer transition-colors ${on ? "bg-accent-wash" : hot ? "bg-sand/70" : ""}`}
     >
-      <div className="relative shrink-0 w-[72px] h-[72px] rounded-xl overflow-hidden bg-sand flex items-center justify-center">
-        {photo ? (
-          // eslint-disable-next-line @next/next/no-img-element -- short-lived Google photo URL
-          <img src={photo.uri} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
-        ) : (
-          <span className="font-display text-2xl font-bold text-faint">{rank}</span>
-        )}
+      <span className={`font-display text-[34px] leading-none font-extrabold w-8 shrink-0 text-center pt-1 ${e.is_flagged ? "text-faint line-through" : "text-accent"}`}>
+        {rank}
+      </span>
+      <div className={`shrink-0 w-[68px] h-[68px] rounded-xl overflow-hidden bg-sand ${e.is_flagged ? "grayscale opacity-60" : ""}`}>
         {photo && (
-          <span className={`absolute top-1 left-1 min-w-5 h-5 px-1 rounded-full text-[11px] font-bold text-white flex items-center justify-center ${on ? "bg-accent" : "bg-ink"}`}>
-            {rank}
-          </span>
+          // eslint-disable-next-line @next/next/no-img-element -- stored place photo
+          <img src={photo.uri} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <div data-place-name className="text-[17px] font-bold leading-snug mb-0.5">
+        <div data-place-name className={`font-display text-[22px] font-semibold leading-tight ${e.is_flagged ? "text-muted" : ""}`}>
           {e.place.maps_uri ? (
             <a href={e.place.maps_uri} target="_blank" rel="noopener noreferrer">{e.place.name}</a>
           ) : (
             e.place.name
           )}
         </div>
-        <div className="text-[13px] text-muted mb-1.5">
-          {rating != null && (
-            <span className="text-ink-2" title="Google rating">
-              <span className="text-[#E7A008]">★</span> {rating.toFixed(1)}
-              {ratingCount != null && <span className="text-muted"> ({ratingCount.toLocaleString()})</span>}
-              {" · "}
-            </span>
+        {e.place.neighborhood && (
+          <div className="text-[11px] font-bold tracking-[0.12em] uppercase text-muted mt-1">{e.place.neighborhood}</div>
+        )}
+        {(rating != null || meta) && (
+          <div className="text-[13px] text-muted mt-1">
+            {rating != null && (
+              <span className="text-ink-2" title="Google rating">
+                <span className="text-gold">★</span> {rating.toFixed(1)}
+                {ratingCount != null && <span className="text-muted"> ({ratingCount.toLocaleString()})</span>}
+                {meta && " · "}
+              </span>
+            )}
+            {meta}
+          </div>
+        )}
+        <div className="mt-2">
+          {edit ? (
+            <NoteField entryId={e.id} initial={e.note ?? ""} inline />
+          ) : (
+            e.note && <p className="font-display italic text-[17px] leading-snug text-ink-2">&ldquo;{e.note}&rdquo;</p>
           )}
-          {placeMeta(e.place) || e.place.address}
         </div>
-        {edit ? (
-          <NoteField entryId={e.id} initial={e.note ?? ""} inline />
+        {e.is_flagged ? (
+          <p className="mt-2 text-[13px] rounded-lg bg-heat-soft text-heat px-3 py-2">
+            Voted off by Keepers: {e.downvotes.toLocaleString()} downvotes against {e.upvotes.toLocaleString()}. It stays visible so the
+            record stands.
+          </p>
         ) : (
-          e.note && <p className="text-[15px] leading-normal text-ink-2">{e.note}</p>
+          keeperPct != null && (
+            <div className="mt-2 text-[13px] font-semibold text-accent">{keeperPct}% say it&apos;s a keeper</div>
+          )
         )}
         {photo?.author && (
           <div className="text-[11px] text-faint mt-1.5">

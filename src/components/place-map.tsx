@@ -98,8 +98,8 @@ function subscribePointer(cb: () => void) {
 export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: boolean }) {
   const { photo, rating } = usePlaceExtras(pin.googlePlaceId);
   const price = priceLabel(pin.priceLevel ?? null);
-  // A dark outline keeps pills readable on the light map; selected turns orange.
-  const ring = on ? "#C2410C" : "#16181D";
+  // A dark outline keeps pills readable on the light map; selected turns green.
+  const ring = on ? "#0B7A55" : "#101613";
   const ringWidth = on ? 2.5 : hot ? 2 : 1.5;
   return (
     <span
@@ -112,7 +112,7 @@ export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: bool
       >
         <span
           className="relative shrink-0 rounded-full overflow-hidden flex items-center justify-center text-white text-xs font-bold"
-          style={{ width: 30, height: 30, background: on ? "#C2410C" : "#16181D" }}
+          style={{ width: 30, height: 30, background: on ? "#0B7A55" : "#101613" }}
         >
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element -- short-lived Google photo URL
@@ -123,14 +123,14 @@ export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: bool
           {photo && (
             <span
               className="absolute -bottom-0.5 -right-0.5 rounded-full text-[9px] leading-none font-bold text-white px-1 py-0.5"
-              style={{ background: on ? "#C2410C" : "#16181D" }}
+              style={{ background: on ? "#0B7A55" : "#101613" }}
             >
               {pin.rank}
             </span>
           )}
         </span>
         <span className="flex flex-col items-start text-left leading-tight min-w-0">
-          <span className="text-[13px] font-semibold text-[#16181D] whitespace-nowrap max-w-[160px] truncate">{pin.name}</span>
+          <span className="text-[13px] font-semibold text-[#101613] whitespace-nowrap max-w-[160px] truncate">{pin.name}</span>
           {(rating != null || price) && (
             <span className="text-[11px] text-[#5B5F66] whitespace-nowrap">
               {rating != null && (

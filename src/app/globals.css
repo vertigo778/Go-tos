@@ -1,28 +1,35 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #16181d;
-  --color-ink-2: #3b3f47;
-  --color-muted: #5b5f68;
-  --color-faint: #b8b4aa;
-  --color-line: #e7e5e0;
-  --color-line-2: #d6d3cc;
+  --color-ink: #101613;
+  --color-ink-2: #2f3a34;
+  --color-muted: #5a665f;
+  --color-faint: #a9b3ad;
+  --color-line: #dde4de;
+  --color-line-2: #c9d3cb;
   --color-paper: #ffffff;
-  --color-sand: #f3f2ee;
-  --color-map: #eef0ea;
-  --color-accent: #c2410c;
-  --color-accent-ink: #9a3412;
-  --color-accent-soft: #ffedd5;
-  --color-accent-wash: #fff7ed;
-  --color-accent-line: #fed7aa;
-  --color-down: #1d4ed8;
-  --color-down-soft: #dbeafe;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-grotesk), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-bg: #fbfcfb;
+  --color-sand: #f2f5f2;
+  --color-map: #eef1ec;
+  --color-accent: #0b7a55;
+  --color-accent-ink: #085c40;
+  --color-accent-soft: #e2f2ea;
+  --color-accent-wash: #f1f9f5;
+  --color-accent-line: #b9dfcb;
+  --color-gold: #b07d10;
+  --color-gold-soft: #f7ecd2;
+  --color-heat: #d9481f;
+  --color-heat-soft: #fbe9e2;
+  --color-down: #d9481f;
+  --color-down-soft: #fbe9e2;
+  --radius-card: 16px;
+  --shadow-card: 0 10px 30px rgba(16, 22, 19, 0.1);
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-newsreader), Georgia, ui-serif, serif;
 }
 
 body {
-  background: var(--color-paper);
+  background: var(--color-bg);
   color: var(--color-ink);
 }
 

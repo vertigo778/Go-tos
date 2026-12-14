@@ -27,3 +27,28 @@ export function PreviewTile({ place, color }: { place: PreviewPlace | undefined;
     </span>
   );
 }
+
+/** Big cover photo for a list card or hero: the list's first place, or a tinted panel. */
+export function CoverPhoto({
+  place,
+  color,
+  className = "",
+  children,
+}: {
+  place: PreviewPlace | undefined;
+  color: string;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  const fetched = usePlacePhoto(place && !place.photoUrl ? place.googlePlaceId : null);
+  const src = place?.photoUrl ?? fetched?.uri ?? null;
+  return (
+    <div className={`relative overflow-hidden ${className}`} style={{ background: color }}>
+      {src && (
+        // eslint-disable-next-line @next/next/no-img-element -- stored place photo
+        <img src={src} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+      )}
+      {children}
+    </div>
+  );
+}

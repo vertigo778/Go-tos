@@ -39,7 +39,7 @@ export function LoginForm({ next, googleEnabled }: { next: string; googleEnabled
             className="h-12 px-4 rounded-xl border border-line-2 outline-none focus:border-ink"
             placeholder="you@example.com"
           />
-          <button disabled={state === "sending"} className="h-12 rounded-full bg-ink text-white font-semibold">
+          <button disabled={state === "sending"} className="h-12 rounded-full bg-accent text-white font-semibold">
             {state === "sending" ? "Sending…" : "Email me a sign-in link"}
           </button>
           {state === "error" && <p role="alert" className="text-accent text-sm">{error}</p>}

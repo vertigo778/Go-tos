@@ -1,0 +1,26 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+/** Header links; the current section gets a soft pill. */
+export function NavLinks({ links }: { links: { href: string; label: string }[] }) {
+  const path = usePathname();
+  return (
+    <div className="flex gap-1 text-[15px] font-semibold flex-1">
+      {links.map((l) => {
+        const on = path === l.href || (l.href !== "/" && path.startsWith(`${l.href}/`));
+        return (
+          <Link
+            key={l.href}
+            href={l.href}
+            aria-current={on ? "page" : undefined}
+            className={`h-9 px-3.5 rounded-full inline-flex items-center ${on ? "bg-accent-soft text-accent-ink" : "text-ink-2"}`}
+          >
+            {l.label}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}

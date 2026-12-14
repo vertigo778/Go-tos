@@ -24,7 +24,7 @@ export default async function Home() {
             Public lists of the places people actually go. The community votes on every list, and on every pick inside it, so the good stuff rises.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link href="/login" className="h-12 px-6 rounded-full bg-ink text-white hover:text-white font-semibold inline-flex items-center">
+            <Link href="/login" className="h-12 px-6 rounded-full bg-accent text-white hover:text-white font-semibold inline-flex items-center">
               Make your first list
             </Link>
             {homeCity && (
@@ -38,13 +38,13 @@ export default async function Home() {
 
       {viewer && (
         <section className="mb-12">
-          <h2 className="font-display text-[28px] font-bold mb-5">From makers you follow</h2>
+          <h2 className="font-display text-[32px] font-semibold mb-5">From Keepers you follow</h2>
           <ListGrid
             lists={fromFollowing}
             showCity
             empty={
               <>
-                You&apos;re not following anyone yet. Find makers on{" "}
+                You&apos;re not following anyone yet. Find Keepers on{" "}
                 {homeCity ? <Link href={`/${homeCity.slug}`} className="text-accent font-semibold">{homeCity.name}&apos;s page</Link> : "a city page"}.
               </>
             }
@@ -55,7 +55,7 @@ export default async function Home() {
       {homeCity && (
         <section className="mb-12">
           <div className="flex items-baseline gap-4 mb-5">
-            <h2 className="font-display text-[28px] font-bold flex-1">Rising in {homeCity.name}</h2>
+            <h2 className="font-display text-[32px] font-semibold flex-1">Rising in {homeCity.name}</h2>
             <Link href={`/${homeCity.slug}`} className="text-sm font-semibold text-accent">All {homeCity.name} lists</Link>
           </div>
           <ListGrid lists={hotInCity} />
@@ -63,7 +63,7 @@ export default async function Home() {
       )}
 
       <section>
-        <h2 className="font-display text-[28px] font-bold mb-5">Just published</h2>
+        <h2 className="font-display text-[32px] font-semibold mb-5">Just published</h2>
         <ListGrid lists={fresh} showCity />
       </section>
     </main>

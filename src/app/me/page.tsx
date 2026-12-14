@@ -57,7 +57,8 @@ export default async function DashboardPage(props: PageProps<"/me">) {
       <section className="flex flex-wrap items-center gap-5 mb-8">
         <Avatar name={viewer.profile.display_name} url={viewer.profile.avatar_url} size={64} seed={viewer.id} />
         <div className="flex-1 min-w-[220px]">
-          <h1 className="font-display text-4xl font-bold tracking-tight">Hi, {first}</h1>
+          <h1 className="font-display text-[44px] leading-none font-extrabold tracking-tight">Hi, {first}</h1>
+          <p className="font-display italic text-lg text-ink-2 mt-1">Everything you&apos;ve made and saved, in one place.</p>
           <div className="text-muted">
             <Link href={`/u/${viewer.profile.username}`} className="text-muted underline">Your public profile</Link>
             {" · "}
@@ -68,7 +69,7 @@ export default async function DashboardPage(props: PageProps<"/me">) {
           <Link href="/import" className="h-11 px-4 rounded-full border border-line-2 text-sm font-semibold inline-flex items-center">
             Import from Google Maps
           </Link>
-          <Link href="/lists/new" className="h-11 px-4 rounded-full bg-ink text-white hover:text-white text-sm font-semibold inline-flex items-center gap-1.5">
+          <Link href="/lists/new" className="h-11 px-4 rounded-full bg-accent text-white hover:text-white text-sm font-semibold inline-flex items-center gap-1.5">
             <PlusIcon /> New list
           </Link>
         </div>
@@ -78,12 +79,12 @@ export default async function DashboardPage(props: PageProps<"/me">) {
         {[
           ["Places listed", compact(stats.entry_count)],
           ["Upvotes", compact(stats.total_upvotes)],
-          ["Survival rate", survival == null ? "–" : `${survival}%`],
+          ["Picks survive", survival == null ? "–" : `${survival}%`],
           ["Followers", compact(stats.follower_count)],
         ].map(([label, value]) => (
-          <div key={label} className="p-4 rounded-2xl border border-line">
+          <div key={label} className="p-4 rounded-[var(--radius-card)] border border-line bg-paper">
             <div className="text-[13px] text-muted mb-0.5">{label}</div>
-            <div className="font-display text-2xl font-bold">{value}</div>
+            <div className="font-display text-[30px] font-extrabold text-accent leading-tight">{value}</div>
           </div>
         ))}
       </section>
@@ -94,7 +95,7 @@ export default async function DashboardPage(props: PageProps<"/me">) {
             key={t}
             href={t === "lists" ? "/me" : `/me?tab=${t}`}
             aria-current={tab === t ? "page" : undefined}
-            className={`shrink-0 px-4 py-2 rounded-full text-sm font-semibold ${tab === t ? "bg-ink text-white hover:text-white" : "bg-sand text-ink"}`}
+            className={`shrink-0 px-4 py-2 rounded-full text-sm font-semibold ${tab === t ? "bg-accent text-white hover:text-white" : "bg-paper border border-line text-ink"}`}
           >
             {label} <span className={tab === t ? "text-white/70" : "text-muted"}>{counts[t]}</span>
           </Link>
@@ -105,18 +106,18 @@ export default async function DashboardPage(props: PageProps<"/me">) {
         <ListGrid
           lists={published}
           showCity
-          empty={<>Nothing published yet. {drafts.length > 0 ? <Link href="/me?tab=drafts" className="underline">Finish a draft</Link> : <Link href="/lists/new" className="underline">Start a list</Link>}.</>}
+          empty={<>Nothing published yet. {drafts.length > 0 ? <Link href="/me?tab=drafts" className="underline">Finish a draft</Link> : <Link href="/lists/new" className="underline">Start with the city you know best</Link>}.</>}
         />
       )}
       {tab === "drafts" && <ListGrid lists={drafts} showCity empty="No drafts. Lists you haven't published yet show up here." />}
-      {tab === "saved" && <ListGrid lists={saved} showCity empty="Save lists for your next trip and they'll show up here." />}
+      {tab === "saved" && <ListGrid lists={saved} showCity empty={<>No saved lists yet. Open any list and hit &ldquo;Save this list&rdquo;. It will wait for you here, ready for the trip.</>} />}
       {tab === "following" &&
         (following.length === 0 ? (
-          <div className="text-muted py-8">You&apos;re not following anyone yet. Follow list makers from their lists or profiles.</div>
+          <div className="text-muted py-8">You&apos;re not following anyone yet. Follow Keepers from their lists or profiles.</div>
         ) : (
           <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
             {following.map((p) => (
-              <Link key={p.id} href={`/u/${p.username}`} className="flex items-center gap-3 p-4 rounded-2xl border border-line hover:border-line-2 hover:text-ink">
+              <Link key={p.id} href={`/u/${p.username}`} className="flex items-center gap-3 p-4 rounded-[var(--radius-card)] border border-line bg-paper hover:border-line-2 hover:text-ink">
                 <Avatar name={p.display_name} url={p.avatar_url} size={44} seed={p.id} />
                 <span className="min-w-0">
                   <span className="block font-semibold truncate">{p.display_name}</span>

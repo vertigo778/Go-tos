@@ -62,25 +62,25 @@ export default async function ProfilePage(props: PageProps<"/u/[username]">) {
         {[
           ["Lists", compact(stats.list_count)],
           ["Upvotes", compact(stats.total_upvotes)],
-          ["Survival rate", survival == null ? "–" : `${survival}%`],
+          ["Picks survive", survival == null ? "–" : `${survival}%`],
           ["Followers", compact(stats.follower_count)],
           ["Following", compact(stats.following_count)],
         ].map(([label, value]) => (
-          <div key={label} className="p-5 rounded-2xl border border-line">
+          <div key={label} className="p-5 rounded-[var(--radius-card)] border border-line bg-paper">
             <div className="text-[13px] text-muted mb-1">{label}</div>
-            <div className="font-display text-[28px] font-bold">{value}</div>
+            <div className="font-display text-[32px] font-semibold">{value}</div>
           </div>
         ))}
       </section>
 
       {isMe && drafts.length > 0 && (
         <section className="mb-12">
-          <h2 className="font-display text-[28px] font-bold mb-5">Your drafts</h2>
+          <h2 className="font-display text-[32px] font-semibold mb-5">Your drafts</h2>
           <ListGrid lists={drafts} showCity />
         </section>
       )}
       <section>
-        <h2 className="font-display text-[28px] font-bold mb-5">{isMe ? "Your published lists" : "Lists"}</h2>
+        <h2 className="font-display text-[32px] font-semibold mb-5">{isMe ? "Your published lists" : "Lists"}</h2>
         <ListGrid
           lists={published}
           showCity

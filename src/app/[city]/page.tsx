@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCity, getCityMakers, getCityStats, getCityTags, getListCards } from "@/lib/data";
+import { getCities, getCity, getCityMakers, getCityStats, getCityTags, getListCards } from "@/lib/data";
+import { createClient } from "@/lib/supabase/server";
 import { Avatar } from "@/components/avatar";
-import { ListGrid, listHref } from "@/components/list-card";
+import { ListGrid, listHref, swatch } from "@/components/list-card";
+import { CoverPhoto } from "@/components/preview-tile";
 import { compact } from "@/lib/format";
 
 export async function generateMetadata(props: PageProps<"/[city]">): Promise<Metadata> {
@@ -27,17 +29,20 @@ export default async function CityPage(props: PageProps<"/[city]">) {
   const city = await getCity(slug);
   if (!city) notFound();
 
-  const [stats, anchors, lists, tags, makers] = await Promise.all([
+  const [stats, anchors, lists, tags, makers, cities] = await Promise.all([
     getCityStats(city.id),
     getListCards({ cityId: city.id, anchor: true, limit: 1 }),
     getListCards({ cityId: city.id, tag, order: sort, limit: 30 }),
     getCityTags(city.id),
     getCityMakers(city.id),
+    getCities(),
   ]);
   const anchor = anchors[0];
+  const bios = await getBios(makers.map((m) => m.profile_id));
+  const cover = anchor?.preview.find((p) => p.photoUrl) ?? lists.flatMap((l) => l.preview).find((p) => p.photoUrl);
 
   const chip = (on: boolean) =>
-    `h-9 px-3.5 rounded-full text-sm font-semibold inline-flex items-center border ${on ? "bg-ink text-white border-ink hover:text-white" : "bg-paper border-line-2"}`;
+    `h-9 px-3.5 rounded-full text-sm font-semibold inline-flex items-center border ${on ? "bg-accent text-white border-accent hover:text-white" : "bg-paper border-line"}`;
   const qs = (next: { tag?: string; sort?: string }) => {
     const p = new URLSearchParams();
     if (next.tag) p.set("tag", next.tag);
@@ -47,87 +52,142 @@ export default async function CityPage(props: PageProps<"/[city]">) {
   };
 
   return (
-    <>
-      <section className="bg-ink text-white">
-        <div className="mx-auto max-w-[1200px] px-6 pt-14 pb-12 flex flex-wrap gap-8 items-end">
-          <div className="min-w-0" style={{ flex: "999 1 520px" }}>
-            <div className="text-sm font-semibold text-[#FDBA74] mb-3">{[city.region, city.country].filter(Boolean).join(", ")}</div>
-            <h1 className="font-display text-5xl md:text-7xl leading-none tracking-tighter font-bold mb-4">{city.name}</h1>
-            {city.tagline && <p className="text-lg leading-normal text-[#D4D4D8] max-w-[620px]">{city.tagline}</p>}
+    <main className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-6 pb-16">
+      <CoverPhoto place={cover} color="#1d2a23" className="rounded-[24px] text-white">
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/25" />
+        <div className="relative px-6 sm:px-10 pt-20 sm:pt-28 pb-8 sm:pb-10">
+          <div className="text-[12px] font-bold tracking-[0.14em] uppercase text-white/80 mb-2">
+            {[city.region, city.country].filter(Boolean).join(", ")}
           </div>
-          <div className="flex gap-8" style={{ flex: "1 1 280px" }}>
-            {[
-              [stats.list_count, "lists"],
-              [stats.place_count, "places"],
-              [stats.maker_count, "makers"],
-            ].map(([n, l]) => (
-              <div key={l}>
-                <div className="font-display text-[32px] font-bold">{compact(n as number)}</div>
-                <div className="text-sm text-[#D4D4D8]">{l}</div>
-              </div>
-            ))}
+          <h1 className="font-display text-6xl sm:text-8xl leading-[0.95] tracking-tight font-extrabold mb-4">{city.name}</h1>
+          <p className="font-display italic text-lg sm:text-[22px] leading-snug text-white/90 max-w-[640px] mb-5">
+            {city.tagline ??
+              "The best of the city, decided by the people who know it. Every list voted up or down, every pick on it too."}
+          </p>
+          <div className="text-sm sm:text-[15px] text-white/85">
+            <b className="text-white">{compact(stats.list_count)}</b> lists · <b className="text-white">{compact(stats.place_count)}</b>{" "}
+            places ranked · <b className="text-white">{compact(stats.maker_count)}</b> Keepers
           </div>
         </div>
-      </section>
-      <main className="mx-auto max-w-[1200px] px-6 pt-8 pb-16">
-        {anchor && (
-          <Link href={listHref(anchor)} className="flex flex-wrap gap-6 items-center p-6 rounded-2xl bg-accent-wash border border-accent-line mb-10 hover:text-ink">
-            <div style={{ flex: "999 1 420px" }}>
-              <div className="text-[13px] font-bold text-accent-ink mb-1.5">Start here · anchor list</div>
-              <div className="font-display text-[26px] font-bold mb-1.5">{anchor.title}</div>
-              <div className="text-[15px] text-ink-2">
-                {anchor.entry_count} places · by {anchor.owner.display_name}
-              </div>
+      </CoverPhoto>
+      {cities.length > 1 && (
+        <nav aria-label="Cities" className="flex flex-wrap gap-2 mt-4">
+          {cities.map((c) =>
+            c.is_launched ? (
+              <Link key={c.id} href={`/${c.slug}`} className={chip(c.id === city.id)}>
+                {c.name}
+              </Link>
+            ) : (
+              <span key={c.id} className="h-9 px-3.5 rounded-full text-sm font-semibold inline-flex items-center border border-line text-faint">
+                {c.name} · soon
+              </span>
+            ),
+          )}
+        </nav>
+      )}
+
+      {anchor && (
+        <Link
+          href={listHref(anchor)}
+          className="mt-8 flex flex-wrap rounded-[var(--radius-card)] border border-line bg-paper overflow-hidden hover:shadow-[var(--shadow-card)] hover:text-ink"
+        >
+          <CoverPhoto place={anchor.preview[0]} color={swatch(anchor.title)} className="min-h-[220px] flex-[1_1_300px]">
+            <span className="sr-only">{anchor.preview[0]?.name}</span>
+          </CoverPhoto>
+          <div className="p-6 sm:p-8 flex flex-col gap-3" style={{ flex: "999 1 360px" }}>
+            <span className="self-start h-7 px-3 rounded-full bg-gold-soft text-gold text-[12px] font-bold tracking-[0.08em] uppercase inline-flex items-center">
+              The canon · anchor list
+            </span>
+            <div className="font-display text-[30px] sm:text-[34px] font-semibold leading-tight">{anchor.title}</div>
+            <ol className="flex flex-col gap-1.5">
+              {anchor.preview.map((p, i) => (
+                <li key={i} className="flex items-baseline gap-3">
+                  <span className="font-display text-xl font-extrabold text-accent w-5">{i + 1}</span>
+                  <span className="font-semibold">{p.name}</span>
+                  {p.neighborhood && <span className="text-sm text-muted">{p.neighborhood}</span>}
+                </li>
+              ))}
+            </ol>
+            <div className="text-sm text-muted flex flex-wrap gap-x-3 gap-y-1 pt-3 border-t border-line mt-auto">
+              <span className="font-bold text-accent">▲ {compact(anchor.score)}</span>
+              <span>
+                Top {Math.min(3, anchor.entry_count)} of {anchor.entry_count} shown
+              </span>
+              <span>{compact(anchor.save_count)} saves</span>
+              <span>Maintained by {anchor.owner.display_name}</span>
             </div>
-            <span className="h-11 px-5 rounded-full bg-ink text-white text-[15px] font-semibold inline-flex items-center">Open list</span>
-          </Link>
-        )}
-        <div className="flex flex-wrap items-center gap-4 mb-5">
-          <h2 className="font-display text-[28px] font-bold flex-1">
+          </div>
+        </Link>
+      )}
+
+      <div className="flex flex-wrap items-end gap-4 mt-12 mb-5">
+        <div className="flex-1 min-w-[280px]">
+          <h2 className="font-display text-[34px] font-semibold leading-tight">
             {sort === "new" ? "New" : "Top"} {tag ? `${tag.toLowerCase()} lists` : "lists"} in {city.name}
           </h2>
-          <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-2">
-            <Link href={qs({ sort })} className={chip(!tag)}>All</Link>
-            {tags.map((t) => (
-              <Link key={t} href={qs({ tag: t, sort })} className={chip(tag === t)}>
-                {t}
+          <p className="text-muted mt-1">
+            {sort === "new"
+              ? "Fresh from Keepers. Vote them up if they earn it."
+              : "Ranked by community score. Vote on the list, then vote on every pick inside it."}
+          </p>
+        </div>
+        <Link href={qs({ tag, sort: sort === "top" ? "new" : "top" })} className={chip(false)}>
+          {sort === "top" ? "Newest" : "Top voted"}
+        </Link>
+      </div>
+      <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-2 mb-6">
+        <Link href={qs({ sort })} className={chip(!tag)}>All</Link>
+        {tags.map((t) => (
+          <Link key={t} href={qs({ tag: t, sort })} className={chip(tag === t)}>
+            {t}
+          </Link>
+        ))}
+      </div>
+      <div className="mb-14">
+        <ListGrid
+          lists={lists}
+          ranked={sort === "top" && !tag}
+          empty={
+            <>
+              No lists here yet. <Link href="/lists/new" className="text-accent font-semibold">Make the first one</Link>.
+            </>
+          }
+        />
+      </div>
+      {makers.length > 0 && (
+        <>
+          <h2 className="font-display text-[34px] font-semibold leading-tight">Top Keepers in {city.name}</h2>
+          <p className="text-muted mt-1 mb-5">Reputation is a track record: votes earned, and how many of their picks survive the community.</p>
+          <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+            {makers.map((m) => (
+              <Link
+                key={m.profile_id}
+                href={`/u/${m.username}`}
+                className="flex flex-col gap-3 p-5 rounded-[var(--radius-card)] border border-line bg-paper hover:shadow-[var(--shadow-card)] hover:text-ink"
+              >
+                <div className="flex items-center gap-3">
+                  <Avatar name={m.display_name} url={m.avatar_url} size={48} seed={m.profile_id} />
+                  <div className="min-w-0">
+                    <div className="font-semibold truncate">{m.display_name}</div>
+                    <div className="text-[13px] text-muted">@{m.username}</div>
+                  </div>
+                </div>
+                {bios.get(m.profile_id) && <p className="text-sm text-ink-2 line-clamp-2">{bios.get(m.profile_id)}</p>}
+                <div className="text-[13px] text-muted mt-auto">
+                  <b className="text-accent">▲ {compact(m.upvotes)}</b> earned · {m.list_count} {m.list_count === 1 ? "list" : "lists"}
+                </div>
               </Link>
             ))}
-            <span className="w-px bg-line mx-1" />
-            <Link href={qs({ tag, sort: sort === "top" ? "new" : "top" })} className={chip(false)}>
-              {sort === "top" ? "Newest" : "Top voted"}
-            </Link>
           </div>
-        </div>
-        <div className="mb-12">
-          <ListGrid
-            lists={lists}
-            empty={
-              <>
-                No lists here yet. <Link href="/lists/new" className="text-accent font-semibold">Make the first one</Link>.
-              </>
-            }
-          />
-        </div>
-        {makers.length > 0 && (
-          <>
-            <h2 className="font-display text-[28px] font-bold mb-5">Makers to follow in {city.name}</h2>
-            <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
-              {makers.map((m) => (
-                <Link key={m.profile_id} href={`/u/${m.username}`} className="flex items-center gap-3 p-4 rounded-2xl border border-line hover:text-ink">
-                  <Avatar name={m.display_name} url={m.avatar_url} size={48} seed={m.profile_id} />
-                  <div>
-                    <div className="font-semibold">{m.display_name}</div>
-                    <div className="text-[13px] text-muted">
-                      {m.list_count} {m.list_count === 1 ? "list" : "lists"} · {compact(m.upvotes)} upvotes
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </>
-        )}
-      </main>
-    </>
+        </>
+      )}
+    </main>
   );
+}
+
+async function getBios(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("id, bio").in("id", ids);
+  return new Map((data ?? []).filter((p) => p.bio).map((p) => [p.id as string, p.bio as string]));
 }

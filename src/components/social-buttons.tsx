@@ -26,13 +26,18 @@ function alertSoft(message: string) {
   setTimeout(() => el.remove(), 3500);
 }
 
-const pill = (on: boolean) =>
+/** Outline pill; `primary` is the solid green call to action. */
+const pill = (on: boolean, primary = false) =>
   `inline-flex items-center gap-1.5 h-11 px-4 rounded-full text-sm font-semibold border ${
-    on ? "border-ink bg-ink text-white" : "border-line-2 bg-paper text-ink"
+    on
+      ? "border-accent-line bg-accent-soft text-accent-ink"
+      : primary
+        ? "border-accent bg-accent text-white hover:bg-accent-ink"
+        : "border-line-2 bg-paper text-ink hover:border-ink"
   }`;
 
 function voteBtn(on: boolean, up: boolean, compact = false) {
-  const color = on ? (up ? "text-accent bg-accent-soft" : "text-down bg-down-soft") : "text-muted bg-transparent hover:bg-sand";
+  const color = on ? (up ? "text-accent bg-accent-soft" : "text-down bg-down-soft") : "text-muted bg-transparent hover:bg-sand hover:text-ink";
   return `${compact ? "w-11 h-9" : "w-11 h-10"} rounded-lg flex items-center justify-center ${color}`;
 }
 
@@ -68,11 +73,14 @@ export function VoteControl({
 
   if (kind === "list") {
     return (
-      <div className="flex items-center border border-line-2 rounded-full overflow-hidden">
+      <div className="flex items-center border border-line-2 rounded-full overflow-hidden bg-paper">
         <button disabled={disabled} onClick={() => cast(1)} aria-label={label[0]} aria-pressed={vote === 1} className={voteBtn(vote === 1, true)}>
           <UpIcon />
         </button>
-        <span className="font-bold text-[15px] min-w-[52px] text-center">{total}</span>
+        <span className="flex flex-col items-center min-w-[56px] leading-none">
+          <span className="font-bold text-[15px]">{total}</span>
+          <span className="text-[9px] font-bold tracking-[0.12em] text-muted mt-0.5">SCORE</span>
+        </span>
         <button disabled={disabled} onClick={() => cast(-1)} aria-label={label[1]} aria-pressed={vote === -1} className={voteBtn(vote === -1, false)}>
           <DownIcon />
         </button>
@@ -80,7 +88,7 @@ export function VoteControl({
     );
   }
   return (
-    <div className="flex flex-col items-center gap-0.5 shrink-0">
+    <div className="flex flex-col items-center gap-0.5 shrink-0 rounded-xl border border-line bg-paper px-0.5 py-0.5">
       <button disabled={disabled} onClick={() => cast(1)} aria-label={label[0]} aria-pressed={vote === 1} className={voteBtn(vote === 1, true, true)}>
         <UpIcon />
       </button>
@@ -98,7 +106,7 @@ export function FollowButton({ profileId, initial }: { profileId: string; initia
   const handle = useAuthAware();
   return (
     <button
-      className={pill(on)}
+      className={pill(on, true)}
       onClick={() => {
         const prev = on;
         setOn(!prev);
@@ -116,7 +124,7 @@ export function SaveButton({ listId, initial, cityName }: { listId: string; init
   const handle = useAuthAware();
   return (
     <button
-      className={pill(on)}
+      className={pill(on, true)}
       onClick={() => {
         const prev = on;
         setOn(!prev);
@@ -124,7 +132,7 @@ export function SaveButton({ listId, initial, cityName }: { listId: string; init
       }}
     >
       <BookmarkIcon />
-      {on ? `Saved for ${cityName}` : "Save"}
+      {on ? `Saved for ${cityName}` : "Save this list"}
     </button>
   );
 }
@@ -146,7 +154,7 @@ export function CopyButton({ listId, signedIn }: { listId: string; signedIn: boo
       }}
     >
       <CopyIcon />
-      {pending ? "Copying…" : "Make it yours"}
+      {pending ? "Remixing…" : "Remix it"}
     </button>
   );
 }

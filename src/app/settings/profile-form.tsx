@@ -33,7 +33,7 @@ export function ProfileForm({ profile, cities }: { profile: Profile; cities: Cit
         </select>
         <span className="text-xs text-muted">Your home feed shows what&apos;s rising here.</span>
       </label>
-      <button disabled={pending} className="h-12 rounded-full bg-ink text-white font-semibold">{pending ? "Saving…" : "Save"}</button>
+      <button disabled={pending} className="h-12 rounded-full bg-accent text-white font-semibold">{pending ? "Saving…" : "Save"}</button>
       {state.error && <p role="alert" className="text-accent text-sm">{state.error}</p>}
       {state.ok && <p role="status" className="text-sm text-[#166534]">Saved.</p>}
     </form>

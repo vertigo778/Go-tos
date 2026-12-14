@@ -11,7 +11,7 @@ export function ImportForm({ cities }: { cities: City[] }) {
   const [state, action, pending] = useActionState<ImportResult, FormData>(importTakeout, {});
   if (state.listId) {
     return (
-      <div className="rounded-2xl border border-line p-6 flex flex-col gap-3">
+      <div className="rounded-[var(--radius-card)] border border-line bg-paper p-6 flex flex-col gap-3">
         <div className="font-display text-2xl font-bold">Imported {state.matched} places</div>
         {state.unmatched && state.unmatched.length > 0 && (
           <div className="text-sm text-ink-2">
@@ -19,7 +19,7 @@ export function ImportForm({ cities }: { cities: City[] }) {
             {state.unmatched.length > 10 ? "…" : ""}. You can add them by hand.
           </div>
         )}
-        <Link href={`/lists/${state.listId}/edit?imported=1`} className="h-12 rounded-full bg-ink text-white hover:text-white font-semibold inline-flex items-center justify-center">
+        <Link href={`/lists/${state.listId}/edit?imported=1`} className="h-12 rounded-full bg-accent text-white hover:text-white font-semibold inline-flex items-center justify-center">
           Review and publish
         </Link>
       </div>
@@ -44,7 +44,7 @@ export function ImportForm({ cities }: { cities: City[] }) {
         <span className="text-sm font-semibold">List title (optional)</span>
         <input name="title" maxLength={120} placeholder="Defaults to the file name" className={input} />
       </label>
-      <button disabled={pending} className="h-12 rounded-full bg-ink text-white font-semibold">
+      <button disabled={pending} className="h-12 rounded-full bg-accent text-white font-semibold">
         {pending ? "Matching places… this can take a minute" : "Import as a private draft"}
       </button>
       {state.error && <p role="alert" className="text-accent text-sm">{state.error}</p>}

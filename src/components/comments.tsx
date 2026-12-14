@@ -26,12 +26,12 @@ export function Comments({
 
   return (
     <section className="mt-10" aria-labelledby="comments-h">
-      <h2 id="comments-h" className="font-display text-2xl font-bold mb-4">
-        Comments · {comments.length}
+      <h2 id="comments-h" className="font-display text-[32px] font-semibold mb-4">
+        Keeper talk <span className="text-muted font-medium">· {comments.length}</span>
       </h2>
       {viewer ? (
         <form
-          className="flex gap-3 items-start border border-line-2 rounded-xl px-4 py-3 mb-5"
+          className="flex gap-3 items-start border border-line-2 rounded-[var(--radius-card)] bg-paper px-4 py-3 mb-5"
           onSubmit={(e) => {
             e.preventDefault();
             const body = ref.current?.value ?? "";
@@ -50,11 +50,11 @@ export function Comments({
             ref={ref}
             rows={1}
             maxLength={2000}
-            placeholder="Add a comment"
+            placeholder="Add your take. Been there? Disagree with a ranking?"
             aria-label="Add a comment"
             className="flex-1 border-0 outline-none resize-y text-[15px] py-1.5"
           />
-          <button disabled={pending} className="h-9 px-4 rounded-full bg-ink text-white text-sm font-semibold">
+          <button disabled={pending} className="h-9 px-4 rounded-full bg-accent text-white text-sm font-semibold">
             Post
           </button>
         </form>

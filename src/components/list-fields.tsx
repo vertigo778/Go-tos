@@ -41,7 +41,7 @@ export function ListFields({
         <input name="tags" defaultValue={defaults?.tags.join(", ")} placeholder="Tacos, Street food, Under $20" className={input} />
         <span className="text-xs text-muted">Up to 6, separated by commas. The first one shows on cards.</span>
       </label>
-      <button disabled={pending} className="h-12 rounded-full bg-ink text-white font-semibold">{pending ? "Saving…" : submitLabel}</button>
+      <button disabled={pending} className="h-12 rounded-full bg-accent text-white font-semibold">{pending ? "Saving…" : submitLabel}</button>
       {state.error && <p role="alert" className="text-accent text-sm">{state.error}</p>}
     </form>
   );
