@@ -94,7 +94,6 @@ type ListQuery = {
   order?: "top" | "new" | "hot" | "updated";
   limit?: number;
   includePrivate?: boolean;
-  anchor?: boolean;
 };
 
 export async function getListCards(q: ListQuery = {}): Promise<ListCard[]> {
@@ -108,7 +107,6 @@ export async function getListCards(q: ListQuery = {}): Promise<ListCard[]> {
   if (q.ids) query = query.in("id", q.ids.length ? q.ids : ["00000000-0000-0000-0000-000000000000"]);
   if (q.tag) query = query.contains("tags", [q.tag]);
   if (q.category) query = query.eq("category", q.category);
-  if (q.anchor !== undefined) query = query.eq("is_anchor", q.anchor);
 
   switch (q.order ?? "top") {
     case "top":

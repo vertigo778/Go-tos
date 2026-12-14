@@ -31,22 +31,20 @@ export default async function CityPage(props: PageProps<"/[city]">) {
   const city = await getCity(slug);
   if (!city) notFound();
 
-  const [stats, anchors, lists, tags, makers, cities, counts] = await Promise.all([
+  const [stats, lists, tags, makers, cities, counts] = await Promise.all([
     getCityStats(city.id),
-    getListCards({ cityId: city.id, anchor: true, limit: 1 }),
     getListCards({ cityId: city.id, tag, category: cat, order: sort, limit: 30 }),
     getCityTags(city.id),
     getCityMakers(city.id),
     getCities(),
     getCityListCounts(),
   ]);
-  const anchor = anchors[0];
   // Cities people have actually made lists for, busiest first (plus this one).
   const active = cities
     .filter((c) => (counts.get(c.id) ?? 0) > 0 || c.id === city.id)
     .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
   const bios = await getBios(makers.map((m) => m.profile_id));
-  const cover = anchor?.preview.find((p) => p.photoUrl) ?? lists.flatMap((l) => l.preview).find((p) => p.photoUrl);
+  const cover = lists.flatMap((l) => l.preview).find((p) => p.photoUrl);
 
   const chip = (on: boolean) =>
     `h-9 px-3.5 rounded-full text-sm font-semibold inline-flex items-center border ${on ? "bg-accent text-on-accent border-accent hover:text-on-accent" : "bg-paper border-line"}`;
@@ -90,40 +88,6 @@ export default async function CityPage(props: PageProps<"/[city]">) {
             All cities &rarr;
           </Link>
         </nav>
-      )}
-
-      {anchor && (
-        <Link
-          href={listHref(anchor)}
-          className="mt-8 flex flex-wrap rounded-[var(--radius-card)] border border-line bg-paper overflow-hidden hover:shadow-[var(--shadow-card)] hover:text-ink"
-        >
-          <CoverPhoto place={anchor.preview[0]} color={swatch(anchor.title)} className="min-h-[260px] flex-[1_1_340px]">
-            <span className="sr-only">{anchor.preview[0]?.name}</span>
-          </CoverPhoto>
-          <div className="p-6 sm:p-8 flex flex-col gap-3" style={{ flex: "999 1 360px" }}>
-            <span className="self-start h-7 px-3 rounded-full bg-gold-soft text-gold text-[12px] font-bold tracking-[0.08em] uppercase inline-flex items-center">
-              The canon · anchor list
-            </span>
-            <div className="font-display text-[32px] sm:text-[40px] font-semibold leading-[1.08] tracking-tight">{anchor.title}</div>
-            {anchor.description && <p className="text-ink-2 leading-relaxed max-w-[52ch]">{anchor.description}</p>}
-            <ol className="flex flex-col gap-1.5 list-decimal pl-5 marker:text-muted">
-              {anchor.preview.map((p, i) => (
-                <li key={i}>
-                  <span className="font-semibold text-ink">{p.name}</span>
-                  {p.neighborhood && <span className="text-muted"> &mdash; {p.neighborhood}</span>}
-                </li>
-              ))}
-            </ol>
-            <div className="text-sm text-muted flex flex-wrap gap-x-4 gap-y-1 pt-1">
-              <span className="font-bold text-accent">▲ {compact(anchor.score)}</span>
-              <span>
-                Top {Math.min(3, anchor.entry_count)} of {anchor.entry_count} shown
-              </span>
-              <span>{compact(anchor.save_count)} saves</span>
-              <span>Maintained by {anchor.owner.display_name}</span>
-            </div>
-          </div>
-        </Link>
       )}
 
       <div className="flex flex-wrap items-end gap-4 mt-12 mb-5">

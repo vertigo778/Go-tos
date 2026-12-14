@@ -53,7 +53,6 @@ insert into lists (id, slug, owner_id, city_id, title, description, tags, is_pub
    'The places every first-timer in LA should know',
    'A short, opinionated starter kit.',
    '{"First time","Sights"}', true);
-update lists set is_anchor = true where id = '20000000-0000-0000-0000-000000000003';
 
 insert into list_entries (list_id, place_id, position, note) values
   ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 1, 'The trompo al pastor, shaved straight onto the tortilla with a slice of pineapple. Go after 9pm.'),

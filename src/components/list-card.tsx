@@ -30,15 +30,9 @@ export function ListCardView({ list, showCity = false, rank }: { list: ListCard;
             {badge}
           </span>
         )}
-        {list.is_anchor ? (
-          <span className="absolute top-3 right-3 h-7 px-3 rounded-full bg-gold text-on-accent text-[12px] font-bold tracking-[0.06em] uppercase inline-flex items-center">
-            Canon
-          </span>
-        ) : (
-          <span className="absolute top-3 right-3 h-7 px-3 rounded-full bg-black/65 text-[12px] font-semibold text-white inline-flex items-center">
-            {categoryLabel(list.category)}
-          </span>
-        )}
+        <span className="absolute top-3 right-3 h-7 px-3 rounded-full bg-black/65 text-[12px] font-semibold text-white inline-flex items-center">
+          {categoryLabel(list.category)}
+        </span>
       </CoverPhoto>
       <div className="flex flex-col gap-1.5 p-5 flex-1">
         <div className="font-display text-[22px] font-semibold leading-tight">{list.title}</div>

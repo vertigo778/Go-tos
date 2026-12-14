@@ -50,7 +50,7 @@ export default async function Home() {
               ["♡", "Keep your own Favorites and Want to Go lists, private until you share them."],
               ["▲", "Vote on every list, and on every pick inside it, so the best places rise."],
               ["☰", "Make lists of your go-to places, or import them from Google Maps or a link."],
-              ["★", "Find each city’s canon: the anchor list the community maintains together."],
+              ["★", "Browse each city’s top lists by topic: food, things to do, nightlife and more."],
               ["✎", "Leave a note on each pick and talk it over with other Keepers."],
               ["◎", "Follow Keepers whose taste you trust and save the lists you want to keep."],
             ].map(([icon, body]) => (
