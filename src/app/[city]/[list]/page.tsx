@@ -69,13 +69,13 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
   const header = (
     <>
       <div className="flex items-center gap-2 text-[12px] mb-3">
-        <Link href={`/${city.slug}`} className="font-semibold text-muted">
+        <Link href={`/${city.slug}`} className="font-semibold text-muted whitespace-nowrap">
           &larr; {city.is_multi ? "Lists across cities" : `${city.name} lists`}
         </Link>
-        <span className="text-faint">/</span>
-        <span className="font-bold tracking-[0.1em] uppercase text-muted">{eyebrow}</span>
+        <span className="hidden sm:inline text-faint">/</span>
+        <span className="hidden sm:inline font-bold tracking-[0.1em] uppercase text-muted truncate">{eyebrow}</span>
         {list.is_anchor && (
-          <span className="ml-auto h-6 px-2.5 rounded-full bg-gold-soft text-gold text-[10.5px] font-bold tracking-[0.1em] uppercase inline-flex items-center">
+          <span className="ml-auto shrink-0 whitespace-nowrap h-6 px-2.5 rounded-full bg-gold-soft text-gold text-[10.5px] font-bold tracking-[0.1em] uppercase inline-flex items-center">
             The canon
           </span>
         )}
