@@ -16,9 +16,7 @@ end $$;
 create trigger lists_kind_guard before insert or update on public.lists
   for each row execute function public.tg_lists_kind_guard();
 
-drop policy lists_delete on public.lists;
-create policy lists_delete on public.lists for delete to authenticated
-  using (owner_id = auth.uid() and kind is null);
+alter policy lists_delete on public.lists using (owner_id = auth.uid() and kind is null);
 
 create or replace function public.create_default_lists(p_owner uuid)
 returns void language plpgsql security definer set search_path = public, extensions as $$
