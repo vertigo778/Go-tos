@@ -156,30 +156,43 @@ export async function searchText(
   return first ? toDetails(first) : null;
 }
 
-export type PlacePhoto = { uri: string; author: string | null; authorUri: string | null };
-export type PlaceExtras = { photo: PlacePhoto | null; rating: number | null; ratingCount: number | null };
+export type PlaceMediaInfo = {
+  photoName: string | null;
+  author: string | null;
+  authorUri: string | null;
+  rating: number | null;
+  ratingCount: number | null;
+};
 
-/**
- * Live extras for a place: first Google photo (short-lived photoUri plus the
- * author attribution Google requires us to show) and the Google rating.
- * Photo names expire and ratings are Google content, so neither is stored;
- * callers may only cache the result briefly.
- */
-export async function placeExtras(googlePlaceId: string, maxWidthPx = 400): Promise<PlaceExtras> {
+/** Google rating, and optionally the first photo's name and attribution, for a place. */
+export async function placeMediaInfo(googlePlaceId: string, withPhoto: boolean): Promise<PlaceMediaInfo> {
   const place = await call<{
     rating?: number;
     userRatingCount?: number;
     photos?: { name: string; authorAttributions?: { displayName?: string; uri?: string }[] }[];
-  }>(`/places/${encodeURIComponent(googlePlaceId)}`, { method: "GET", fieldMask: "photos,rating,userRatingCount" });
-  const extras: PlaceExtras = { photo: null, rating: place.rating ?? null, ratingCount: place.userRatingCount ?? null };
+  }>(`/places/${encodeURIComponent(googlePlaceId)}`, {
+    method: "GET",
+    fieldMask: withPhoto ? "photos,rating,userRatingCount" : "rating,userRatingCount",
+  });
   const photo = place.photos?.[0];
-  if (!photo) return extras;
-  const media = await call<{ photoUri?: string }>(
-    `/${photo.name}/media?maxWidthPx=${maxWidthPx}&skipHttpRedirect=true`,
-    { method: "GET" },
-  );
-  if (!media.photoUri) return extras;
-  const a = photo.authorAttributions?.[0];
-  extras.photo = { uri: media.photoUri, author: a?.displayName ?? null, authorUri: a?.uri ?? null };
-  return extras;
+  const a = photo?.authorAttributions?.[0];
+  return {
+    photoName: photo?.name ?? null,
+    author: a?.displayName ?? null,
+    authorUri: a?.uri ?? null,
+    rating: place.rating ?? null,
+    ratingCount: place.userRatingCount ?? null,
+  };
+}
+
+/** Download a place photo's bytes (one Place Photo call). */
+export async function downloadPlacePhoto(photoName: string, maxWidthPx = 480): Promise<{ bytes: ArrayBuffer; type: string }> {
+  const media = await call<{ photoUri?: string }>(`/${photoName}/media?maxWidthPx=${maxWidthPx}&skipHttpRedirect=true`, {
+    method: "GET",
+  });
+  if (!media.photoUri) throw new Error("Place photo has no URI");
+  const res = await fetch(media.photoUri, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Photo download ${res.status}`);
+  const type = (res.headers.get("content-type") ?? "image/jpeg").split(";")[0];
+  return { bytes: await res.arrayBuffer(), type };
 }
