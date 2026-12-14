@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getCities, getFollowingIds, getListCards, getViewer } from "@/lib/data";
 import { ListGrid } from "@/components/list-card";
+import { CoverPhoto } from "@/components/preview-tile";
 import { defaultCity } from "@/lib/city-guess";
 
 export default async function Home() {
@@ -14,48 +15,52 @@ export default async function Home() {
     getListCards({ order: "new", limit: 6 }),
   ]);
 
+  const cover = hotInCity.flatMap((l) => l.preview).find((p) => p.photoUrl) ?? hotInCity[0]?.preview[0];
+
   return (
     <main className="mx-auto max-w-[1200px] px-6 pt-10 pb-16">
-      <section aria-labelledby="about-gotos" className="mb-14">
-        <div className="text-[12px] font-bold tracking-[0.14em] uppercase text-accent mb-3">What Go-Tos is</div>
-        <h1 id="about-gotos" className="font-display text-5xl md:text-6xl font-bold tracking-tight leading-[1.05] mb-4 max-w-[820px]">
-          Your go-to places in every city, ranked by the people who know it.
-        </h1>
-        <p className="text-lg text-ink-2 leading-relaxed mb-8 max-w-[720px]">
-          Go-Tos is a home for city lists: the tacos, coffee shops, hotels and sights that locals and travelers actually swear by.
-          Anyone can make a list. The community votes on every list, and on every pick inside it, so the best places rise and the
-          tired ones get voted off.
-        </p>
-        <ol className="grid gap-4 mb-8" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))" }}>
-          {[
-            ["Make a list", "Pick a city and add your go-tos. Import one from Google Maps or a link to start fast."],
-            ["Vote on every pick", "Keepers vote lists up or down, and every place on them. Downvoted picks sink and can be voted off."],
-            ["Find the canon", "Each city has an anchor list the community maintains together, plus the top lists by topic."],
-            ["Keep your own", "Save lists you trust, follow Keepers, and track places in your private Favorites and Want to Go."],
-          ].map(([title, body], i) => (
-            <li key={title} className="rounded-[var(--radius-card)] border border-line bg-paper p-5">
-              <div className="font-display text-2xl font-extrabold text-accent leading-none mb-2">{i + 1}</div>
-              <div className="font-semibold mb-1">{title}</div>
-              <p className="text-sm text-muted leading-relaxed">{body}</p>
-            </li>
-          ))}
-        </ol>
-        <p className="text-sm text-muted mb-6">Lists only. No star ratings, no paid placement. A pick can never be bought.</p>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href={viewer ? "/lists/new" : "/login"}
-            className="h-12 px-6 rounded-full bg-accent text-on-accent hover:text-on-accent font-semibold inline-flex items-center"
-          >
-            {viewer ? "Make a list" : "Make your first list"}
-          </Link>
-          {homeCity && (
-            <Link href={`/${homeCity.slug}`} className="h-12 px-6 rounded-full border border-line-2 font-semibold inline-flex items-center">
-              Browse {homeCity.name}
+      <section aria-labelledby="about-gotos" className="relative -mx-6 -mt-10 mb-14">
+        <CoverPhoto place={cover} color="var(--color-bg)" className="h-[300px] sm:h-[400px]">
+          <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/55 to-bg/30" />
+          <div className="absolute inset-0 bg-gradient-to-r from-bg/70 via-transparent to-bg/70" />
+        </CoverPhoto>
+        <div className="relative -mt-28 sm:-mt-36 px-6 text-center">
+          <h1 id="about-gotos" className="font-display text-[28px] sm:text-[40px] font-semibold leading-[1.25] tracking-tight text-ink">
+            Keep the places you love.
+            <br />
+            Save the ones you want to go.
+            <br />
+            Tell your friends what&apos;s good in every city.
+          </h1>
+          <div className="mt-7 flex flex-col items-center gap-3">
+            <Link
+              href={viewer ? "/lists/new" : "/login"}
+              className="h-11 px-7 rounded-md bg-accent text-on-accent hover:text-on-accent text-[15px] font-semibold tracking-wide inline-flex items-center"
+            >
+              {viewer ? "Make a list" : "Get started, it’s free!"}
             </Link>
-          )}
-          <Link href="/cities" className="h-12 px-4 font-semibold inline-flex items-center text-accent">
-            All cities &rarr;
-          </Link>
+            <p className="text-sm text-muted">The social network for city lists.</p>
+          </div>
+        </div>
+
+        <div className="px-6 mt-12">
+          <div className="text-[11px] font-semibold tracking-[0.18em] uppercase text-muted mb-3">Go-Tos lets you&hellip;</div>
+          <ul className="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              ["♡", "Keep your own Favorites and Want to Go lists, private until you share them."],
+              ["▲", "Vote on every list, and on every pick inside it, so the best places rise."],
+              ["☰", "Make lists of your go-to places, or import them from Google Maps or a link."],
+              ["★", "Find each city’s canon: the anchor list the community maintains together."],
+              ["✎", "Leave a note on each pick and talk it over with other Keepers."],
+              ["◎", "Follow Keepers whose taste you trust and save the lists you want to keep."],
+            ].map(([icon, body]) => (
+              <li key={body} className="flex items-start gap-3 rounded-md bg-paper/80 px-4 py-3.5 text-[13px] leading-relaxed text-ink-2">
+                <span aria-hidden className="text-accent w-4 text-center shrink-0">{icon}</span>
+                <span>{body}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-faint mt-3">Lists only. No star ratings, no paid placement. A pick can never be bought.</p>
         </div>
       </section>
 
