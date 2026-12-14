@@ -59,8 +59,11 @@ export type ListRow = {
 export type ListCard = ListRow & {
   owner: Pick<Profile, "username" | "display_name" | "avatar_url">;
   city: Pick<City, "slug" | "name">;
-  preview: string[];
+  preview: PreviewPlace[];
 };
+
+/** First places on a list, for card thumbnails. photoUrl is our stored copy, if any. */
+export type PreviewPlace = { name: string; googlePlaceId: string | null; photoUrl: string | null };
 
 export type Entry = {
   id: string;

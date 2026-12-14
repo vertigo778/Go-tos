@@ -75,6 +75,10 @@ try {
   await page.goto(`${BASE}/saved`);
   await page.getByText("My LA taco go-tos").first().waitFor();
   step("saved page shows the list");
+  await page.goto(`${BASE}/me?tab=following`);
+  await page.getByText("Maya Okafor").first().waitFor();
+  await shot("03b-dashboard");
+  step("dashboard shows people you follow");
 
   await page.goto(`${BASE}/`);
   await page.getByRole("heading", { name: "From makers you follow" }).waitFor();
@@ -156,7 +160,8 @@ try {
   await page.getByLabel("Display name").fill("Elan");
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByText("Saved.").waitFor();
-  await page.getByRole("link", { name: "Your profile" }).click();
+  await page.getByRole("link", { name: "My Go-Tos dashboard" }).click();
+  await page.getByRole("link", { name: "Your public profile" }).click();
   await page.getByRole("heading", { name: "Elan" }).waitFor();
   await page.getByRole("heading", { name: "Your drafts" }).waitFor();
   await shot("07-profile");

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ListCard } from "@/lib/types";
 import { Avatar } from "@/components/avatar";
 import { UpIcon } from "@/components/icons";
+import { PreviewTile } from "@/components/preview-tile";
 
 const SWATCHES = ["#FED7AA", "#FDE68A", "#BBF7D0", "#BFDBFE", "#E9D5FF", "#FBCFE8", "#D6D3CC"];
 
@@ -15,13 +16,7 @@ export function ListCardView({ list, showCity = false }: { list: ListCard; showC
     <Link href={href} className="flex flex-col gap-3 p-5 rounded-2xl border border-line bg-paper hover:border-line-2 hover:text-ink">
       <div className="flex gap-1.5">
         {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            className="flex-1 h-16 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-2 overflow-hidden leading-tight"
-            style={{ background: SWATCHES[(list.title.length + i * 3) % SWATCHES.length] }}
-          >
-            {list.preview[i] ?? ""}
-          </span>
+          <PreviewTile key={i} place={list.preview[i]} color={SWATCHES[(list.title.length + i * 3) % SWATCHES.length]} />
         ))}
       </div>
       <div className="text-xs font-bold text-accent-ink">

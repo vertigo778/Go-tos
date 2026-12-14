@@ -15,7 +15,7 @@ export async function Header() {
         <div className="flex gap-5 text-[15px] font-medium flex-1">
           {home && <Link href={`/${home.slug}`}>{home.name}</Link>}
           <Link href="/cities" className="text-muted">Explore cities</Link>
-          {viewer && <Link href="/saved" className="text-muted">Saved</Link>}
+          {viewer && <Link href="/me" className="text-muted">My Go-Tos</Link>}
         </div>
         <form action="/search" className="flex items-center gap-2 border border-line-2 rounded-full px-3.5 py-2 text-sm text-muted min-w-[220px]">
           <SearchIcon />
@@ -35,7 +35,7 @@ export async function Header() {
             >
               <PlusIcon /> New list
             </Link>
-            <Link href={`/u/${viewer.profile.username}`} aria-label="Your profile">
+            <Link href="/me" aria-label="My Go-Tos dashboard">
               <Avatar name={viewer.profile.display_name} url={viewer.profile.avatar_url} seed={viewer.id} />
             </Link>
           </div>

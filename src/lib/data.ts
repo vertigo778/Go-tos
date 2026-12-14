@@ -2,20 +2,27 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { hotRank } from "@/lib/rank";
+import { SUPABASE_URL } from "@/lib/env";
 import type { City, Comment, Entry, ListCard, ListRow, Place, Profile } from "@/lib/types";
 
 const LIST_CARD_SELECT = `
   *,
   owner:profiles!lists_owner_id_fkey(username, display_name, avatar_url),
   city:cities!lists_city_id_fkey(slug, name),
-  list_entries(position, place:places(name))
+  list_entries(position, place:places(name, google_place_id, place_media(photo_path)))
 `;
 
 type RawCard = ListRow & {
   owner: ListCard["owner"];
   city: ListCard["city"];
-  list_entries: { position: number; place: { name: string } | null }[];
+  list_entries: {
+    position: number;
+    place: { name: string; google_place_id: string | null; place_media: { photo_path: string | null } | null } | null;
+  }[];
 };
+
+const photoUrl = (path: string | null | undefined) =>
+  path ? `${SUPABASE_URL}/storage/v1/object/public/place-photos/${path}` : null;
 
 function toCard(r: RawCard): ListCard {
   const { list_entries, ...rest } = r;
@@ -24,7 +31,11 @@ function toCard(r: RawCard): ListCard {
     preview: [...(list_entries ?? [])]
       .sort((a, b) => a.position - b.position)
       .slice(0, 3)
-      .map((e) => e.place?.name ?? ""),
+      .map((e) => ({
+        name: e.place?.name ?? "",
+        googlePlaceId: e.place?.google_place_id ?? null,
+        photoUrl: photoUrl(e.place?.place_media?.photo_path),
+      })),
   };
 }
 
