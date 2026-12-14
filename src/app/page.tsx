@@ -16,26 +16,48 @@ export default async function Home() {
 
   return (
     <main className="mx-auto max-w-[1200px] px-6 pt-10 pb-16">
-      {!viewer && (
-        <section className="mb-12 max-w-[760px]">
-          <h1 className="font-display text-5xl md:text-6xl font-bold tracking-tight leading-[1.05] mb-4">
-            The best of every city, by the people who know it.
-          </h1>
-          <p className="text-lg text-ink-2 leading-relaxed mb-6">
-            Public lists of the places people actually go. The community votes on every list, and on every pick inside it, so the good stuff rises.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/login" className="h-12 px-6 rounded-full bg-accent text-on-accent hover:text-on-accent font-semibold inline-flex items-center">
-              Make your first list
+      <section aria-labelledby="about-gotos" className="mb-14">
+        <div className="text-[12px] font-bold tracking-[0.14em] uppercase text-accent mb-3">What Go-Tos is</div>
+        <h1 id="about-gotos" className="font-display text-5xl md:text-6xl font-bold tracking-tight leading-[1.05] mb-4 max-w-[820px]">
+          Your go-to places in every city, ranked by the people who know it.
+        </h1>
+        <p className="text-lg text-ink-2 leading-relaxed mb-8 max-w-[720px]">
+          Go-Tos is a home for city lists: the tacos, coffee shops, hotels and sights that locals and travelers actually swear by.
+          Anyone can make a list. The community votes on every list, and on every pick inside it, so the best places rise and the
+          tired ones get voted off.
+        </p>
+        <ol className="grid gap-4 mb-8" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))" }}>
+          {[
+            ["Make a list", "Pick a city and add your go-tos. Import one from Google Maps or a link to start fast."],
+            ["Vote on every pick", "Keepers vote lists up or down, and every place on them. Downvoted picks sink and can be voted off."],
+            ["Find the canon", "Each city has an anchor list the community maintains together, plus the top lists by topic."],
+            ["Keep your own", "Save lists you trust, follow Keepers, and track places in your private Favorites and Want to Go."],
+          ].map(([title, body], i) => (
+            <li key={title} className="rounded-[var(--radius-card)] border border-line bg-paper p-5">
+              <div className="font-display text-2xl font-extrabold text-accent leading-none mb-2">{i + 1}</div>
+              <div className="font-semibold mb-1">{title}</div>
+              <p className="text-sm text-muted leading-relaxed">{body}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="text-sm text-muted mb-6">Lists only. No star ratings, no paid placement. A pick can never be bought.</p>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href={viewer ? "/lists/new" : "/login"}
+            className="h-12 px-6 rounded-full bg-accent text-on-accent hover:text-on-accent font-semibold inline-flex items-center"
+          >
+            {viewer ? "Make a list" : "Make your first list"}
+          </Link>
+          {homeCity && (
+            <Link href={`/${homeCity.slug}`} className="h-12 px-6 rounded-full border border-line-2 font-semibold inline-flex items-center">
+              Browse {homeCity.name}
             </Link>
-            {homeCity && (
-              <Link href={`/${homeCity.slug}`} className="h-12 px-6 rounded-full border border-line-2 font-semibold inline-flex items-center">
-                Browse {homeCity.name}
-              </Link>
-            )}
-          </div>
-        </section>
-      )}
+          )}
+          <Link href="/cities" className="h-12 px-4 font-semibold inline-flex items-center text-accent">
+            All cities &rarr;
+          </Link>
+        </div>
+      </section>
 
       {viewer && (
         <section className="mb-12">
