@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { copyList, setFollow, setSaved, toggleDefaultList, voteEntry, voteList, type ActionResult } from "@/app/actions";
-import { BookmarkIcon, CopyIcon, DownIcon, UpIcon } from "@/components/icons";
+import { BookmarkIcon, CopyIcon, DownIcon, LinkIcon, UpIcon } from "@/components/icons";
 
 function useAuthAware() {
   const router = useRouter();
@@ -155,6 +155,38 @@ export function CopyButton({ listId, signedIn }: { listId: string; signedIn: boo
     >
       <CopyIcon />
       {pending ? "Remixing…" : "Remix it"}
+    </button>
+  );
+}
+
+/** Copies the list's direct link (no query string) to the clipboard. */
+export function CopyLinkButton({ path }: { path: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      className={pill(copied)}
+      onClick={async () => {
+        const url = `${window.location.origin}${path}`;
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch {
+          // Older browsers or blocked clipboard: fall back to a prompt-free selection copy.
+          const el = document.createElement("textarea");
+          el.value = url;
+          el.style.position = "fixed";
+          el.style.opacity = "0";
+          document.body.appendChild(el);
+          el.select();
+          document.execCommand("copy");
+          el.remove();
+        }
+        setCopied(true);
+        alertSoft("Link copied");
+        setTimeout(() => setCopied(false), 2000);
+      }}
+    >
+      <LinkIcon />
+      {copied ? "Copied" : "Copy link"}
     </button>
   );
 }

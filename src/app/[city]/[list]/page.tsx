@@ -9,7 +9,7 @@ import { ListBody } from "@/components/list-body";
 import { swatch } from "@/components/list-card";
 import { CoverPhoto } from "@/components/preview-tile";
 import { PublishControls } from "@/components/publish-controls";
-import { CopyButton, FollowButton, SaveButton, VoteControl } from "@/components/social-buttons";
+import { CopyButton, FollowButton, SaveButton, VoteControl, CopyLinkButton } from "@/components/social-buttons";
 import { survivalRate, timeAgo } from "@/lib/format";
 import { SITE_URL } from "@/lib/env";
 import { categoryLabel } from "@/lib/types";
@@ -135,6 +135,7 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
         <VoteControl kind="list" id={list.id} score={list.score} initial={vs.listVote} />
         <SaveButton listId={list.id} initial={vs.saved} cityName={city.name} />
         <CopyButton listId={list.id} signedIn={!!viewer} />
+        <CopyLinkButton path={`/${city.slug}/${list.slug}`} />
         {!isOwner && <FollowButton profileId={owner.id} initial={vs.followsOwner} />}
         {isOwner && (
           <Link href={`/lists/${list.id}/edit`} className="inline-flex items-center h-9 px-3.5 rounded-full border border-line-2 bg-paper text-[13px] font-semibold">

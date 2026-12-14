@@ -69,6 +69,8 @@ try {
   if ((await page.getByRole("button", { name: "This belongs" }).first().getAttribute("aria-pressed")) !== "true") throw new Error("entry vote not persisted");
   await page.getByRole("button", { name: "Following" }).waitFor();
   await page.getByRole("button", { name: /Saved for Los Angeles/ }).waitFor();
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await page.getByRole("button", { name: "Copied" }).waitFor();
   await shot("02-list-signed-in");
   step("votes, follow, save and comment persist");
 

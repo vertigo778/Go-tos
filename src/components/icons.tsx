@@ -23,3 +23,9 @@ export const CopyIcon = ({ size = 16, className }: P) => (
 export const PlusIcon = ({ size = 16, className }: P) => (
   <svg {...base(size)} strokeWidth={2.5} className={className}><path d="M12 5v14M5 12h14" /></svg>
 );
+export const LinkIcon = ({ size = 16, className }: P) => (
+  <svg {...base(size)} strokeWidth={2} className={className}>
+    <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
+  </svg>
+);
