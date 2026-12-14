@@ -181,6 +181,17 @@ try {
   await files.getByText(/0 places in Chicago eats · Chicago/).waitFor();
   await files.getByText(/1 place added to Favorites/).waitFor();
   await shot("06-import");
+
+  // Delete a list right from the dashboard.
+  await page.goto(`${BASE}/me?tab=drafts`);
+  await page.getByRole("button", { name: "Delete Chicago eats" }).click();
+  await page.getByRole("group", { name: "Confirm deleting Chicago eats" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByText("Chicago eats").first().waitFor({ state: "detached" }).catch(async () => {
+    await page.reload();
+  });
+  await page.reload();
+  if ((await page.getByText("Chicago eats").count()) !== 0) throw new Error("deleted list still on dashboard");
+  step("lists can be deleted from the dashboard");
   step("bulk Takeout import: detects cities, routes Favorites to the built-in list, reports misses");
 
   // Profile

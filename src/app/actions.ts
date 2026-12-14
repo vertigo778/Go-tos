@@ -272,11 +272,15 @@ export async function toggleDefaultList(placeId: string, kind: "favorites" | "wa
   return { on: true };
 }
 
-export async function deleteList(listId: string): Promise<ActionResult> {
+export async function deleteList(listId: string, stay = false): Promise<ActionResult> {
   const viewer = await requireViewer();
+  if (!isUuid(listId)) return { error: "Invalid list" };
   const supabase = await createClient();
-  const { error } = await supabase.from("lists").delete().eq("id", listId);
+  const { data, error } = await supabase.from("lists").delete().eq("id", listId).select("id");
   if (error) return { error: error.message };
+  if (!data?.length) return { error: "That list can't be deleted" };
+  revalidatePath("/", "layout");
+  if (stay) return {};
   redirect(`/u/${viewer.profile.username}`);
 }
 

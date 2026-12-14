@@ -131,10 +131,11 @@ export default async function DashboardPage(props: PageProps<"/me">) {
         <ListGrid
           lists={published}
           showCity
+          deletable
           empty={<>Nothing published yet. {drafts.length > 0 ? <Link href="/me?tab=drafts" className="underline">Finish a draft</Link> : <Link href="/lists/new" className="underline">Start with the city you know best</Link>}.</>}
         />
       )}
-      {tab === "drafts" && <ListGrid lists={drafts} showCity empty="No private lists. Lists only you can see show up here." />}
+      {tab === "drafts" && <ListGrid lists={drafts} showCity deletable empty="No private lists. Lists only you can see show up here." />}
       {tab === "saved" && <ListGrid lists={saved} showCity empty={<>No saved lists yet. Open any list and hit &ldquo;Save this list&rdquo;. It will wait for you here, ready for the trip.</>} />}
       {tab === "following" &&
         (following.length === 0 ? (

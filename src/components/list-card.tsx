@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ListCard } from "@/lib/types";
 import { CoverPhoto } from "@/components/preview-tile";
 import { timeAgo } from "@/lib/format";
+import { DeleteListButton } from "@/components/delete-list-button";
 import { categoryLabel } from "@/lib/types";
 
 const SWATCHES = ["#D8EBDF", "#F7ECD2", "#E4ECF4", "#F3E3DC", "#E9E4F2", "#DDE4DE"];
@@ -62,18 +63,30 @@ export function ListGrid({
   showCity,
   empty,
   ranked = false,
+  deletable = false,
 }: {
   lists: ListCard[];
   showCity?: boolean;
   empty?: React.ReactNode;
   ranked?: boolean;
+  /** Owner's dashboard: show a delete control on each card. */
+  deletable?: boolean;
 }) {
   if (lists.length === 0) return <div className="text-muted py-8">{empty ?? "No lists yet."}</div>;
   return (
     <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))" }}>
-      {lists.map((l, i) => (
-        <ListCardView key={l.id} list={l} showCity={showCity} rank={ranked ? i + 1 : undefined} />
-      ))}
+      {lists.map((l, i) =>
+        deletable && !l.kind ? (
+          <div key={l.id} className="relative flex flex-col">
+            <ListCardView list={l} showCity={showCity} rank={ranked ? i + 1 : undefined} />
+            <div className="absolute top-12 right-3">
+              <DeleteListButton listId={l.id} title={l.title} />
+            </div>
+          </div>
+        ) : (
+          <ListCardView key={l.id} list={l} showCity={showCity} rank={ranked ? i + 1 : undefined} />
+        ),
+      )}
     </div>
   );
 }
