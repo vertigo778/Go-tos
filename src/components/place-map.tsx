@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { APIProvider, AdvancedMarker, ColorScheme, Map, useMap } from "@vis.gl/react-google-maps";
 import { MAPS_BROWSER_KEY, MAPS_MAP_ID } from "@/lib/env";
 import { usePlaceExtras } from "@/components/use-place-photo";
@@ -30,6 +30,7 @@ export function PlaceMap({
   onSelect,
   onHover,
   center,
+  onAddSpot,
 }: {
   pins: MapPin[];
   selected: string | null;
@@ -37,7 +38,21 @@ export function PlaceMap({
   onSelect: (id: string) => void;
   onHover?: (id: string | null) => void;
   center: { lat: number; lng: number };
+  /** Owners only: right-click (long-press on touch) drops a named custom spot. Resolves to an error message, if any. */
+  onAddSpot?: (spot: { name: string; lat: number; lng: number }) => Promise<string | undefined>;
 }) {
+  const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null);
+  const drop = onAddSpot ? (ll: { lat: number; lng: number }) => setDraft(ll) : undefined;
+  const form = draft && onAddSpot && (
+    <SpotForm
+      onCancel={() => setDraft(null)}
+      onSave={async (name) => {
+        const err = await onAddSpot({ name, ...draft });
+        if (!err) setDraft(null);
+        return err;
+      }}
+    />
+  );
   // Mouse users get Google Maps-style scroll-wheel zoom; on touch screens one
   // finger keeps scrolling the page and two fingers move the map.
   const finePointer = useSyncExternalStore(
@@ -60,7 +75,16 @@ export function PlaceMap({
             fullscreenControl
             clickableIcons={false}
             style={{ width: "100%", height: "100%" }}
+            onContextmenu={(ev) => {
+              const ll = ev.detail.latLng;
+              if (drop && ll) drop({ lat: ll.lat, lng: ll.lng });
+            }}
           >
+            {draft && form && (
+              <AdvancedMarker position={draft} zIndex={2000}>
+                {form}
+              </AdvancedMarker>
+            )}
             <FitBounds pins={pins} />
             <PanTo pins={pins} selected={selected} />
             {pins.map((p) => {
@@ -83,7 +107,12 @@ export function PlaceMap({
           </Map>
         </APIProvider>
       ) : (
-        <SketchMap pins={pins} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
+        <SketchMap pins={pins} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} center={center} onDrop={drop} draft={draft} form={form} />
+      )}
+      {onAddSpot && !draft && (
+        <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-8 whitespace-nowrap text-[11px] text-ink-2 bg-paper/85 rounded-md px-2 py-1">
+          Right-click the map (long-press on a phone) to add your own spot
+        </span>
       )}
     </div>
   );
@@ -191,24 +220,45 @@ function SketchMap({
   hovered,
   onSelect,
   onHover,
+  center,
+  onDrop,
+  draft,
+  form,
 }: {
   pins: MapPin[];
   selected: string | null;
   hovered?: string | null;
   onSelect: (id: string) => void;
   onHover?: (id: string | null) => void;
+  center: { lat: number; lng: number };
+  onDrop?: (ll: { lat: number; lng: number }) => void;
+  draft: { lat: number; lng: number } | null;
+  form: React.ReactNode;
 }) {
-  const lats = pins.map((p) => p.lat);
-  const lngs = pins.map((p) => p.lng);
-  const [minLat, maxLat] = [Math.min(...lats), Math.max(...lats)];
-  const [minLng, maxLng] = [Math.min(...lngs), Math.max(...lngs)];
-  const pos = (p: MapPin) => ({
-    left: `${maxLng === minLng ? 50 : 12 + ((p.lng - minLng) / (maxLng - minLng)) * 76}%`,
-    top: `${maxLat === minLat ? 50 : 14 + ((maxLat - p.lat) / (maxLat - minLat)) * 76}%`,
+  const lats = pins.length ? pins.map((p) => p.lat) : [center.lat - 0.05, center.lat + 0.05];
+  const lngs = pins.length ? pins.map((p) => p.lng) : [center.lng - 0.05, center.lng + 0.05];
+  let [minLat, maxLat] = [Math.min(...lats), Math.max(...lats)];
+  let [minLng, maxLng] = [Math.min(...lngs), Math.max(...lngs)];
+  if (minLat === maxLat) [minLat, maxLat] = [minLat - 0.01, maxLat + 0.01];
+  if (minLng === maxLng) [minLng, maxLng] = [minLng - 0.01, maxLng + 0.01];
+  const pos = (p: { lat: number; lng: number }) => ({
+    left: `${12 + ((p.lng - minLng) / (maxLng - minLng)) * 76}%`,
+    top: `${14 + ((maxLat - p.lat) / (maxLat - minLat)) * 76}%`,
   });
   return (
-    <>
-      <svg width="100%" height="100%" viewBox="0 0 380 560" preserveAspectRatio="none" aria-hidden className="absolute inset-0">
+    <div
+      className="absolute inset-0"
+      data-testid="sketch-map"
+      onContextMenu={(ev) => {
+        if (!onDrop || ev.target !== ev.currentTarget) return;
+        ev.preventDefault();
+        const r = ev.currentTarget.getBoundingClientRect();
+        const x = ((ev.clientX - r.left) / r.width) * 100;
+        const y = ((ev.clientY - r.top) / r.height) * 100;
+        onDrop({ lng: minLng + ((x - 12) / 76) * (maxLng - minLng), lat: maxLat - ((y - 14) / 76) * (maxLat - minLat) });
+      }}
+    >
+      <svg width="100%" height="100%" viewBox="0 0 380 560" preserveAspectRatio="none" aria-hidden className="absolute inset-0 pointer-events-none">
         <path d="M0 120 L380 90 M0 300 L380 330 M0 470 L380 440 M90 0 L120 560 M250 0 L230 560 M0 40 L380 220" stroke="#26302b" strokeWidth="10" fill="none" />
         <path d="M0 210 C120 230 220 170 380 200" stroke="#3a3324" strokeWidth="14" fill="none" />
       </svg>
@@ -225,7 +275,59 @@ function SketchMap({
           <PlacePin pin={p} on={p.id === selected} hot={p.id === selected || p.id === hovered} />
         </button>
       ))}
+      {draft && form && (
+        <div className="absolute -translate-x-1/2 -translate-y-full" style={{ ...pos(draft), zIndex: 2000 }}>
+          {form}
+        </div>
+      )}
       <span className="absolute right-3 top-3 text-[11px] text-muted bg-paper/80 rounded px-2 py-1">Map preview (no Maps key set)</span>
-    </>
+    </div>
+  );
+}
+
+/** Little card at the dropped pin: name it, then save it to the list. */
+function SpotForm({ onSave, onCancel }: { onSave: (name: string) => Promise<string | undefined>; onCancel: () => void }) {
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    if (!name.trim() || saving) return;
+    setSaving(true);
+    const err = await onSave(name.trim());
+    setSaving(false);
+    setError(err ?? null);
+  };
+  return (
+    <div className="flex flex-col items-center" onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>
+      <form
+        aria-label="Add a custom spot"
+        className="w-[240px] rounded-xl bg-paper border border-line-2 shadow-[var(--shadow-card)] p-2.5 flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <input
+          autoFocus
+          value={name}
+          maxLength={120}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && onCancel()}
+          placeholder="Name this spot"
+          aria-label="Spot name"
+          className="h-9 px-3 rounded-lg border border-line-2 bg-bg text-[14px] outline-none focus:border-accent"
+        />
+        {error && <p role="alert" className="text-[12px] text-heat">{error}</p>}
+        <div className="flex gap-2 justify-end">
+          <button type="button" onClick={onCancel} className="h-8 px-3 rounded-full text-[13px] font-semibold text-muted hover:text-ink">
+            Cancel
+          </button>
+          <button disabled={!name.trim() || saving} className="h-8 px-3.5 rounded-full bg-accent text-on-accent text-[13px] font-semibold">
+            {saving ? "Adding…" : "Add to list"}
+          </button>
+        </div>
+      </form>
+      <span aria-hidden className="mt-1 w-3.5 h-3.5 rounded-full bg-accent border-2 border-paper shadow" />
+    </div>
   );
 }

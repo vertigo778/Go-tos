@@ -150,6 +150,19 @@ try {
   if ((await page.getByLabel("List title").inputValue()) !== "Coffee, eggs and a view") throw new Error("inline title not saved");
   if ((await page.locator("ol li [data-place-name]", { hasText: "Grand Central Market" }).count()) !== 0) throw new Error("remove not saved");
   await shot("05b-owner-inline");
+
+  // Owner right-clicks the map to drop a named custom spot.
+  const map = page.getByTestId("sketch-map");
+  const box = await map.boundingBox();
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.7, { button: "right" });
+  await page.getByLabel("Spot name").fill("Secret sunset bench");
+  await page.getByRole("button", { name: "Add to list" }).click();
+  await page.locator("ol li [data-place-name]", { hasText: "Secret sunset bench" }).waitFor();
+  await page.reload();
+  await page.locator("ol li [data-place-name]", { hasText: "Secret sunset bench" }).waitFor();
+  await page.getByRole("button", { name: /Remove Secret sunset bench/ }).click();
+  await page.locator("ol li [data-place-name]", { hasText: "Secret sunset bench" }).waitFor({ state: "detached" });
+  step("owner drops a named custom spot by right-clicking the map");
   step("owner adds from the map search, renames and removes inline");
 
   // Copy Maya's list

@@ -384,6 +384,52 @@ export async function addEntry(
   }
 }
 
+/** Owner drops a pin anywhere on the map and names it: a custom spot that isn't a Google place. */
+export async function addCustomSpot(listId: string, spot: { name: string; lat: number; lng: number }): Promise<ActionResult & { entryId?: string }> {
+  const viewer = await requireViewer();
+  if (!isUuid(listId)) return { error: "Invalid list" };
+  const name = spot.name.replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!name) return { error: "Give the spot a name" };
+  const { lat, lng } = spot;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return { error: "That spot isn't on the map" };
+  const supabase = await createClient();
+  const { data: list } = await supabase.from("lists").select("id, owner_id, city_id, entry_count").eq("id", listId).single();
+  if (!list || list.owner_id !== viewer.id) return { error: "Only the list's owner can add spots" };
+  if (list.entry_count >= 100) return { error: "Lists max out at 100 places" };
+  try {
+    const listCity = await placeCityId(list.city_id);
+    const cityId = listCity ?? cityForPoint({ lat, lng }, await getCities())?.id ?? null;
+    const admin = createAdminClient();
+    const { data: place, error: placeError } = await admin
+      .from("places")
+      .insert({
+        source: "manual",
+        city_id: cityId,
+        name,
+        primary_type: "Custom spot",
+        location: `SRID=4326;POINT(${lng} ${lat})`,
+        maps_uri: `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`,
+      })
+      .select("id")
+      .single();
+    if (placeError) return { error: placeError.message };
+    const { data: entry, error } = await supabase
+      .from("list_entries")
+      .insert({ list_id: listId, place_id: place.id, position: await nextPosition(listId) })
+      .select("id")
+      .single();
+    if (error) {
+      await admin.from("places").delete().eq("id", place.id);
+      return { error: error.message };
+    }
+    await publishIfReady(listId);
+    revalidateList(listId);
+    return { entryId: entry.id as string };
+  } catch (e) {
+    return { error: msg(e) };
+  }
+}
+
 export async function updateEntryNote(entryId: string, note: string): Promise<ActionResult> {
   await requireViewer();
   const clean = note.replace(/[\r\n]+/g, " ").trim().slice(0, 280);

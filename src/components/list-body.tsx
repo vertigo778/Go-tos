@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition, type ReactNode } from "react";
-import { removeEntry, reorderEntries } from "@/app/actions";
+import { addCustomSpot, removeEntry, reorderEntries } from "@/app/actions";
 import { NoteField } from "@/components/entry-editor";
 import { DownIcon, UpIcon } from "@/components/icons";
 import { PlaceMap, type MapPin } from "@/components/place-map";
@@ -152,8 +152,30 @@ export function ListBody({
             />
           </div>
         )}
-        {pins.length > 0 ? (
-          <PlaceMap pins={pins} selected={selected} hovered={hovered} onSelect={selectFromMap} onHover={setHovered} center={center} />
+        {pins.length > 0 || owner ? (
+          <PlaceMap
+            pins={pins}
+            selected={selected}
+            hovered={hovered}
+            onSelect={selectFromMap}
+            onHover={setHovered}
+            center={center}
+            onAddSpot={
+              owner
+                ? async (spot) => {
+                    const res = await addCustomSpot(owner.listId, spot);
+                    if (res.error) return res.error;
+                    setOrder("maker");
+                    if (res.entryId) {
+                      setSelected(res.entryId);
+                      const id = res.entryId;
+                      setTimeout(() => document.getElementById(`entry-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 400);
+                    }
+                    return undefined;
+                  }
+                : undefined
+            }
+          />
         ) : (
           <div className="w-full h-full bg-map flex items-center justify-center text-sm text-muted">No mapped places yet</div>
         )}
