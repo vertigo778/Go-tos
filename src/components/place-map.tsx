@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { APIProvider, AdvancedMarker, ColorScheme, Map, useMap } from "@vis.gl/react-google-maps";
 import { MAPS_BROWSER_KEY, MAPS_MAP_ID } from "@/lib/env";
 import { usePlaceExtras } from "@/components/use-place-photo";
@@ -42,6 +42,9 @@ export function PlaceMap({
   onAddSpot?: (spot: { name: string; lat: number; lng: number }) => Promise<string | undefined>;
 }) {
   const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null);
+  // Where the form sits over the map, in pixels. Inputs inside Google's markers can't take focus, so the form is a plain overlay.
+  const [draftPx, setDraftPx] = useState<{ x: number; y: number } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
   const drop = onAddSpot ? (ll: { lat: number; lng: number }) => setDraft(ll) : undefined;
   const form = draft && onAddSpot && (
     <SpotForm
@@ -61,7 +64,7 @@ export function PlaceMap({
     () => true,
   );
   return (
-    <div className="relative w-full h-full bg-map">
+    <div ref={box} className="relative w-full h-full bg-map">
       {MAPS_BROWSER_KEY ? (
         <APIProvider apiKey={MAPS_BROWSER_KEY}>
           <Map
@@ -77,12 +80,19 @@ export function PlaceMap({
             style={{ width: "100%", height: "100%" }}
             onContextmenu={(ev) => {
               const ll = ev.detail.latLng;
-              if (drop && ll) drop({ lat: ll.lat, lng: ll.lng });
+              const de = ev.domEvent as MouseEvent | TouchEvent | undefined;
+              const r = box.current?.getBoundingClientRect();
+              if (!drop || !ll || !r) return;
+              const pt = de && "touches" in de ? (de.touches[0] ?? de.changedTouches[0]) : (de as MouseEvent | undefined);
+              const x = pt ? pt.clientX - r.left : r.width / 2;
+              const y = pt ? pt.clientY - r.top : r.height / 2;
+              setDraftPx({ x: Math.min(Math.max(x, 130), r.width - 130), y: Math.max(y, 140) });
+              drop({ lat: ll.lat, lng: ll.lng });
             }}
           >
-            {draft && form && (
+            {draft && (
               <AdvancedMarker position={draft} zIndex={2000}>
-                {form}
+                <span aria-hidden className="block w-3.5 h-3.5 rounded-full bg-accent border-2 border-paper shadow" />
               </AdvancedMarker>
             )}
             <FitBounds pins={pins} />
@@ -108,6 +118,11 @@ export function PlaceMap({
         </APIProvider>
       ) : (
         <SketchMap pins={pins} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} center={center} onDrop={drop} draft={draft} form={form} />
+      )}
+      {MAPS_BROWSER_KEY && draft && form && draftPx && (
+        <div className="absolute z-20 -translate-x-1/2 -translate-y-full" style={{ left: draftPx.x, top: draftPx.y - 14 }}>
+          {form}
+        </div>
       )}
       {onAddSpot && !draft && (
         <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-8 whitespace-nowrap text-[11px] text-ink-2 bg-paper/85 rounded-md px-2 py-1">
@@ -276,8 +291,9 @@ function SketchMap({
         </button>
       ))}
       {draft && form && (
-        <div className="absolute -translate-x-1/2 -translate-y-full" style={{ ...pos(draft), zIndex: 2000 }}>
+        <div className="absolute -translate-x-1/2 -translate-y-full flex flex-col items-center" style={{ ...pos(draft), zIndex: 2000 }}>
           {form}
+          <span aria-hidden className="mt-1 w-3.5 h-3.5 rounded-full bg-accent border-2 border-paper shadow" />
         </div>
       )}
       <span className="absolute right-3 top-3 text-[11px] text-muted bg-paper/80 rounded px-2 py-1">Map preview (no Maps key set)</span>
@@ -327,7 +343,6 @@ function SpotForm({ onSave, onCancel }: { onSave: (name: string) => Promise<stri
           </button>
         </div>
       </form>
-      <span aria-hidden className="mt-1 w-3.5 h-3.5 rounded-full bg-accent border-2 border-paper shadow" />
     </div>
   );
 }
