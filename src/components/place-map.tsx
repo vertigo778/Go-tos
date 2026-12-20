@@ -306,6 +306,12 @@ function SpotForm({ onSave, onCancel }: { onSave: (name: string) => Promise<stri
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  // The right-click's own mouseup lands on the map after we mount, so focus a beat later.
+  useEffect(() => {
+    const t = setTimeout(() => input.current?.focus(), 80);
+    return () => clearTimeout(t);
+  }, []);
   const save = async () => {
     if (!name.trim() || saving) return;
     setSaving(true);
@@ -324,7 +330,7 @@ function SpotForm({ onSave, onCancel }: { onSave: (name: string) => Promise<stri
         }}
       >
         <input
-          autoFocus
+          ref={input}
           value={name}
           maxLength={120}
           onChange={(e) => setName(e.target.value)}
