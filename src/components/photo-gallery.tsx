@@ -8,6 +8,38 @@ import { usePlaceExtras } from "@/components/use-place-photo";
 import { resizeImage } from "@/lib/resize-image";
 import type { EntryPhoto } from "@/lib/types";
 
+const safeUrl = (u: string | null) => (u && /^https:\/\//.test(u) ? u : null);
+
+/** "Photo: Jane Doe · CC BY-SA 4.0" with links, for photos whose license needs credit. */
+export function PhotoCredit({ credit }: { credit: NonNullable<EntryPhoto["credit"]> }) {
+  const by = safeUrl(credit.url);
+  const lic = safeUrl(credit.licenseUrl);
+  return (
+    <>
+      {credit.text && (
+        <>
+          {" · Photo: "}
+          {by ? (
+            <a href={by} target="_blank" rel="noopener noreferrer" className="underline">{credit.text}</a>
+          ) : (
+            credit.text
+          )}
+        </>
+      )}
+      {credit.license && (
+        <>
+          {" · "}
+          {lic ? (
+            <a href={lic} target="_blank" rel="noopener noreferrer" className="underline">{credit.license}</a>
+          ) : (
+            credit.license
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
 type Slide = { key: string; url: string; own?: EntryPhoto; author?: string | null; authorUri?: string | null };
 
 /**
@@ -114,6 +146,7 @@ export function PhotoGallery({
           <div className="font-display text-[20px] font-semibold truncate">{placeName}</div>
           <div className="text-[12px] text-white/60">
             {slides.length ? `${at + 1} of ${slides.length}` : "No photos yet"}
+            {slide?.own?.credit && <PhotoCredit credit={slide.own.credit} />}
             {slide && !slide.own && slide.author && (
               <>
                 {" · Photo: "}

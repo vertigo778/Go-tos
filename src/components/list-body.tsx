@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { addCustomSpot, removeEntry, renameEntry, reorderEntries } from "@/app/actions";
 import { NoteField } from "@/components/entry-editor";
 import { CameraIcon, DownIcon, UpIcon } from "@/components/icons";
-import { PhotoGallery } from "@/components/photo-gallery";
+import { PhotoCredit, PhotoGallery } from "@/components/photo-gallery";
 import { PlaceMap, type MapPin } from "@/components/place-map";
 import { PlacePicker } from "@/components/place-picker";
 import { PlaceSaveButtons, VoteControl } from "@/components/social-buttons";
@@ -405,12 +405,17 @@ function EntryRow({
             record stands.
           </p>
         )}
-        {((!e.is_flagged && keeperPct != null) || anySaved || (on && !mine && photo?.author)) && (
+        {((!e.is_flagged && keeperPct != null) || anySaved || (on && (mine ? !!photos[0]?.credit : photo?.author))) && (
           <div className="mt-1 flex items-center gap-2 min-w-0">
             {!e.is_flagged && keeperPct != null && (
               <span className="text-[12px] font-semibold text-accent whitespace-nowrap">{keeperPct}% keeper</span>
             )}
             {anySaved && <PlaceSaveButtons placeId={e.place.id} placeName={e.place.name} initial={saved} signedIn={signedIn} />}
+            {on && mine && photos[0]?.credit && (
+              <span className="ml-auto text-[10.5px] text-faint truncate">
+                <PhotoCredit credit={photos[0].credit} />
+              </span>
+            )}
             {on && !mine && photo?.author && (
               <span className="ml-auto text-[10.5px] text-faint truncate">
                 Photo:{" "}

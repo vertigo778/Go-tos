@@ -74,7 +74,12 @@ export type ListCard = ListRow & {
 /** First places on a list, for card thumbnails. photoUrl is our stored copy, if any. */
 export type PreviewPlace = { name: string; neighborhood: string | null; googlePlaceId: string | null; photoUrl: string | null };
 
-export type EntryPhoto = { id: string; url: string };
+export type EntryPhoto = {
+  id: string;
+  url: string;
+  /** Attribution, when the photo's license asks for one (e.g. Wikimedia Commons). */
+  credit?: { text: string | null; url: string | null; license: string | null; licenseUrl: string | null } | null;
+};
 
 export type Entry = {
   id: string;

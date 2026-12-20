@@ -4,7 +4,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { hotRank } from "@/lib/rank";
 import { SUPABASE_URL } from "@/lib/env";
-import type { City, Comment, Entry, ListCard, ListRow, Place, Profile } from "@/lib/types";
+import type { City, Comment, Entry, EntryPhoto, ListCard, ListRow, Place, Profile } from "@/lib/types";
 
 const LIST_CARD_SELECT = `
   *,
@@ -230,16 +230,20 @@ async function loadListDetail(list: ListRow): Promise<ListDetail | null> {
 
   const rawEntries = (entriesRes.data ?? []) as Omit<Entry, "place">[] & { place_id: string }[];
   const places = await getPlaces(rawEntries.map((e) => (e as unknown as { place_id: string }).place_id));
-  const photosByEntry = new Map<string, { id: string; url: string }[]>();
+  const photosByEntry = new Map<string, EntryPhoto[]>();
   if (rawEntries.length) {
     const { data: photoRows } = await supabase
       .from("entry_photos")
-      .select("id, entry_id, path")
+      .select("id, entry_id, path, credit_text, credit_url, license, license_url")
       .in("entry_id", rawEntries.map((e) => e.id))
       .order("created_at");
     for (const r of photoRows ?? []) {
       const list = photosByEntry.get(r.entry_id as string) ?? [];
-      list.push({ id: r.id as string, url: entryPhotoUrl(r.path as string)! });
+      const credit =
+        r.credit_text || r.license
+          ? { text: r.credit_text as string | null, url: r.credit_url as string | null, license: r.license as string | null, licenseUrl: r.license_url as string | null }
+          : null;
+      list.push({ id: r.id as string, url: entryPhotoUrl(r.path as string)!, credit });
       photosByEntry.set(r.entry_id as string, list);
     }
   }
