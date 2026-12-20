@@ -63,7 +63,9 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
     })),
   };
 
-  const cover = entries.find((e) => !e.is_flagged && e.place.google_place_id)?.place;
+  const coverEntry =
+    entries.find((e) => !e.is_flagged && e.photo_url) ?? entries.find((e) => !e.is_flagged && e.place.google_place_id);
+  const cover = coverEntry?.place;
   const eyebrow = [categoryLabel(list.category), city.name].join(" · ");
   const header = (
     <>
@@ -82,7 +84,7 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
       )}
       <div className="flex gap-4 items-start">
         <CoverPhoto
-          place={cover ? { name: cover.name, neighborhood: cover.neighborhood, googlePlaceId: cover.google_place_id, photoUrl: null } : undefined}
+          place={cover ? { name: cover.name, neighborhood: cover.neighborhood, googlePlaceId: cover.google_place_id, photoUrl: coverEntry?.photo_url ?? null } : undefined}
           color={swatch(list.title)}
           className="hidden sm:block shrink-0 w-[84px] h-[84px] rounded-xl"
         />

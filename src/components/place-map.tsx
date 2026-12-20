@@ -13,6 +13,8 @@ export type MapPin = {
   lat: number;
   lng: number;
   googlePlaceId?: string | null;
+  /** Owner's own photo; shown instead of Google's. */
+  photoUrl?: string | null;
   priceLevel?: number | null;
   dim?: boolean;
 };
@@ -141,7 +143,9 @@ function subscribePointer(cb: () => void) {
 
 /** Photo + name pill with a pointer, like a Google Maps place label. */
 export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: boolean }) {
-  const { photo, rating } = usePlaceExtras(pin.googlePlaceId);
+  const extras = usePlaceExtras(pin.googlePlaceId);
+  const { rating } = extras;
+  const photo = pin.photoUrl ? { uri: pin.photoUrl } : extras.photo;
   const price = priceLabel(pin.priceLevel ?? null);
   // A dark outline keeps pills readable on the light map; selected turns green.
   const ring = on ? "#34C38F" : "#0B100E";

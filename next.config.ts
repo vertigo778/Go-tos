@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Takeout CSVs are uploaded one per request and capped at 1 MB in the action.
-  experimental: { serverActions: { bodySizeLimit: "2mb" } },
+  // Takeout CSVs (1 MB cap) and entry photos (3 MB cap, resized in the browser first).
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   turbopack: {
     rules: {
       "*.css": {

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getCities, getCityById, getViewer } from "@/lib/data";
+import { entryPhotoUrl, getCities, getCityById, getViewer } from "@/lib/data";
 import { cityForPoint, cityForPoints, cityFromName } from "@/lib/city-guess";
 import { listSlug } from "@/lib/slug";
 import { placeDetails, placesEnabled, searchText, type PlaceDetails } from "@/lib/places";
@@ -439,6 +439,56 @@ export async function renameEntry(entryId: string, name: string): Promise<Action
   const { data, error } = await supabase.from("list_entries").update({ display_name: clean || null }).eq("id", entryId).select("list_id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Only the list's owner can rename places" };
+  revalidateList(data[0].list_id as string);
+  return {};
+}
+
+const ENTRY_PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+/** Owner adds (or replaces) their own photo for a place on their list. */
+export async function setEntryPhoto(form: FormData): Promise<ActionResult & { url?: string }> {
+  const viewer = await requireViewer();
+  const entryId = String(form.get("entryId") ?? "");
+  const file = form.get("photo");
+  if (!isUuid(entryId)) return { error: "Invalid place" };
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a photo" };
+  const ext = ENTRY_PHOTO_TYPES[file.type];
+  if (!ext) return { error: "Use a JPEG, PNG or WebP photo" };
+  if (file.size > 3 * 1024 * 1024) return { error: "That photo is too big (3 MB max)" };
+
+  const supabase = await createClient();
+  const { data: entry } = await supabase
+    .from("list_entries")
+    .select("id, list_id, photo_path, list:lists!inner(owner_id)")
+    .eq("id", entryId)
+    .maybeSingle();
+  const ownerId = (entry?.list as unknown as { owner_id: string } | null)?.owner_id;
+  if (!entry || ownerId !== viewer.id) return { error: "Only the list's owner can add photos" };
+
+  const admin = createAdminClient();
+  const path = `${entry.list_id}/${entryId}-${Date.now().toString(36)}.${ext}`;
+  const up = await admin.storage.from("entry-photos").upload(path, file, { contentType: file.type, upsert: false });
+  if (up.error) return { error: "Couldn't save the photo. Try again." };
+  const { error } = await supabase.from("list_entries").update({ photo_path: path }).eq("id", entryId);
+  if (error) {
+    await admin.storage.from("entry-photos").remove([path]);
+    return { error: error.message };
+  }
+  if (entry.photo_path) await admin.storage.from("entry-photos").remove([entry.photo_path as string]);
+  revalidateList(entry.list_id as string);
+  return { url: entryPhotoUrl(path)! };
+}
+
+/** Owner removes their photo; the Google photo (if any) shows again. */
+export async function clearEntryPhoto(entryId: string): Promise<ActionResult> {
+  await requireViewer();
+  if (!isUuid(entryId)) return { error: "Invalid place" };
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("list_entries").select("photo_path").eq("id", entryId).maybeSingle();
+  const { data, error } = await supabase.from("list_entries").update({ photo_path: null }).eq("id", entryId).select("list_id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Only the list's owner can change photos" };
+  if (before?.photo_path) await createAdminClient().storage.from("entry-photos").remove([before.photo_path as string]);
   revalidateList(data[0].list_id as string);
   return {};
 }

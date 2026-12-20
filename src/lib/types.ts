@@ -83,6 +83,8 @@ export type Entry = {
   display_name: string | null;
   /** The place's real name, before any rename. */
   original_name: string;
+  /** Owner's own photo for this place on this list, shown instead of Google's. */
+  photo_url: string | null;
   upvotes: number;
   downvotes: number;
   score: number;

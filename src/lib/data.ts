@@ -10,7 +10,7 @@ const LIST_CARD_SELECT = `
   *,
   owner:profiles!lists_owner_id_fkey(username, display_name, avatar_url),
   city:cities!lists_city_id_fkey(slug, name),
-  list_entries(position, display_name, place:places(name, neighborhood, google_place_id, place_media(photo_path)))
+  list_entries(position, display_name, photo_path, place:places(name, neighborhood, google_place_id, place_media(photo_path)))
 `;
 
 type RawCard = ListRow & {
@@ -19,12 +19,16 @@ type RawCard = ListRow & {
   list_entries: {
     position: number;
     display_name: string | null;
+    photo_path: string | null;
     place: { name: string; neighborhood: string | null; google_place_id: string | null; place_media: { photo_path: string | null } | null } | null;
   }[];
 };
 
 const photoUrl = (path: string | null | undefined) =>
   path ? `${SUPABASE_URL}/storage/v1/object/public/place-photos/${path}` : null;
+/** Public URL of an owner's own photo for a list entry. */
+export const entryPhotoUrl = (path: string | null | undefined) =>
+  path ? `${SUPABASE_URL}/storage/v1/object/public/entry-photos/${path}` : null;
 
 function toCard(r: RawCard): ListCard {
   const { list_entries, ...rest } = r;
@@ -37,7 +41,7 @@ function toCard(r: RawCard): ListCard {
         name: e.display_name ?? e.place?.name ?? "",
         neighborhood: e.place?.neighborhood ?? null,
         googlePlaceId: e.place?.google_place_id ?? null,
-        photoUrl: photoUrl(e.place?.place_media?.photo_path),
+        photoUrl: entryPhotoUrl(e.photo_path) ?? photoUrl(e.place?.place_media?.photo_path),
       })),
   };
 }
@@ -228,7 +232,13 @@ async function loadListDetail(list: ListRow): Promise<ListDetail | null> {
     .map((e) => {
       const place = places.get((e as unknown as { place_id: string }).place_id)!;
       const own = (e as unknown as { display_name: string | null }).display_name;
-      return { ...e, original_name: place?.name ?? "", place: place && own ? { ...place, name: own } : place };
+      const photo = (e as unknown as { photo_path: string | null }).photo_path;
+      return {
+        ...e,
+        original_name: place?.name ?? "",
+        photo_url: entryPhotoUrl(photo),
+        place: place && own ? { ...place, name: own } : place,
+      };
     })
     .filter((e) => !!e.place);
 

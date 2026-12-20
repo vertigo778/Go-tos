@@ -179,6 +179,24 @@ try {
   await page.reload();
   await page.locator("ol li [data-place-name]", { hasText: "Griffith Observatory" }).waitFor();
   step("owner renames a place on their list and can reset it");
+
+  // Owner adds their own photo to a place (resized in the browser), then removes it.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await page.getByLabel("Photo file for Griffith Observatory").setInputFiles({ name: "mine.png", mimeType: "image/png", buffer: png });
+  const ownImg = page.locator("ol li", { hasText: "Griffith Observatory" }).locator("img[src*='entry-photos']");
+  await ownImg.waitFor();
+  await page.reload();
+  await ownImg.waitFor();
+  await page.locator("ol li", { hasText: "Griffith Observatory" }).locator("> span").first().click(); // select the row
+  await page.locator("ol li", { hasText: "Griffith Observatory" }).getByRole("button", { name: "Remove", exact: true }).click();
+  await ownImg.waitFor({ state: "detached" });
+  await sleep(500);
+  await page.reload();
+  if ((await ownImg.count()) !== 0) throw new Error("own photo not removed");
+  step("owner adds their own photo to a place and removes it");
   step("owner adds from the map search, renames and removes inline");
 
   // Copy Maya's list
