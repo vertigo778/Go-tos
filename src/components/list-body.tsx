@@ -245,8 +245,8 @@ function EntryRow({
   const meta = [e.place.primary_type, priceLabel(e.place.price_level)].filter(Boolean).join(" · ");
   // Secondary controls stay out of the way until the row is hovered, focused or selected (always shown on touch screens).
   const reveal = on
-    ? ""
-    : "transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100";
+    ? "flex"
+    : "hidden pointer-fine:flex transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100";
   const anySaved = saved.favorites || saved.want_to_go;
   const tool = "h-7 px-2 rounded-md hover:bg-sand text-muted hover:text-ink inline-flex items-center gap-1 text-[12px] font-semibold disabled:opacity-30";
   return (
@@ -277,16 +277,46 @@ function EntryRow({
             onDone={() => setRenaming(false)}
           />
         ) : (
+          <div className="flex items-center gap-2 min-w-0">
           <div
             data-place-name
             title={e.display_name ? `Google name: ${e.original_name}` : undefined}
-            className={`font-display text-[17px] font-semibold leading-snug truncate ${e.is_flagged ? "text-muted" : ""}`}
+            className={`min-w-0 flex-1 font-display text-[17px] font-semibold leading-snug truncate ${e.is_flagged ? "text-muted" : ""}`}
           >
             {e.place.maps_uri ? (
               <a href={e.place.maps_uri} target="_blank" rel="noopener noreferrer">{e.place.name}</a>
             ) : (
               e.place.name
             )}
+          </div>
+          <div className={`items-center shrink-0 gap-0.5 ${reveal}`}>
+            {!anySaved && <PlaceSaveButtons placeId={e.place.id} placeName={e.place.name} initial={saved} signedIn={signedIn} />}
+            {edit && (
+              <>
+                <button aria-label={`Rename ${e.place.name}`} onClick={() => setRenaming(true)} className={tool}>
+                  Rename
+                </button>
+                {!e.note && !noteOpen && (
+                  <button onClick={() => setNoteOpen(true)} className={tool}>
+                    Note
+                  </button>
+                )}
+                {edit.canMove && (
+                  <>
+                    <button aria-label={`Move ${e.place.name} up`} disabled={edit.first} onClick={() => edit.onMove(-1)} className={tool}>
+                      <UpIcon size={14} />
+                    </button>
+                    <button aria-label={`Move ${e.place.name} down`} disabled={edit.last} onClick={() => edit.onMove(1)} className={tool}>
+                      <DownIcon size={14} />
+                    </button>
+                  </>
+                )}
+                <button aria-label={`Remove ${e.place.name}`} onClick={edit.onRemove} className={`${tool} hover:text-heat text-base`}>
+                  ×
+                </button>
+              </>
+            )}
+          </div>
           </div>
         )}
         <div className="text-[12px] text-muted truncate">
@@ -314,49 +344,24 @@ function EntryRow({
             record stands.
           </p>
         )}
-        <div className="mt-1 flex items-center gap-2 min-w-0 min-h-7">
-          {!e.is_flagged && keeperPct != null && (
-            <span className="text-[12px] font-semibold text-accent whitespace-nowrap">{keeperPct}% keeper</span>
-          )}
-          <div className={anySaved ? "" : reveal}>
-            <PlaceSaveButtons placeId={e.place.id} placeName={e.place.name} initial={saved} signedIn={signedIn} />
+        {((!e.is_flagged && keeperPct != null) || anySaved || (on && photo?.author)) && (
+          <div className="mt-1 flex items-center gap-2 min-w-0">
+            {!e.is_flagged && keeperPct != null && (
+              <span className="text-[12px] font-semibold text-accent whitespace-nowrap">{keeperPct}% keeper</span>
+            )}
+            {anySaved && <PlaceSaveButtons placeId={e.place.id} placeName={e.place.name} initial={saved} signedIn={signedIn} />}
+            {on && photo?.author && (
+              <span className="ml-auto text-[10.5px] text-faint truncate">
+                Photo:{" "}
+                {photo.authorUri ? (
+                  <a href={photo.authorUri} target="_blank" rel="noopener noreferrer" className="underline">{photo.author}</a>
+                ) : (
+                  photo.author
+                )}
+              </span>
+            )}
           </div>
-          {edit && (
-            <div className={`flex items-center ${reveal}`}>
-              <button aria-label={`Rename ${e.place.name}`} onClick={() => setRenaming(true)} className={tool}>
-                Rename
-              </button>
-              {!e.note && !noteOpen && (
-                <button onClick={() => setNoteOpen(true)} className={tool}>
-                  Note
-                </button>
-              )}
-              {edit.canMove && (
-                <>
-                  <button aria-label={`Move ${e.place.name} up`} disabled={edit.first} onClick={() => edit.onMove(-1)} className={tool}>
-                    <UpIcon size={14} />
-                  </button>
-                  <button aria-label={`Move ${e.place.name} down`} disabled={edit.last} onClick={() => edit.onMove(1)} className={tool}>
-                    <DownIcon size={14} />
-                  </button>
-                </>
-              )}
-              <button aria-label={`Remove ${e.place.name}`} onClick={edit.onRemove} className={`${tool} hover:text-heat text-base`}>
-                ×
-              </button>
-            </div>
-          )}
-          {photo?.author && (
-            <span className={`ml-auto text-[10.5px] text-faint truncate ${reveal}`}>
-              Photo:{" "}
-              {photo.authorUri ? (
-                <a href={photo.authorUri} target="_blank" rel="noopener noreferrer" className="underline">{photo.author}</a>
-              ) : (
-                photo.author
-              )}
-            </span>
-          )}
-        </div>
+        )}
       </div>
       <div className="shrink-0">
         <VoteControl kind="entry" id={e.id} score={e.score} initial={vote} />
