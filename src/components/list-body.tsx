@@ -246,7 +246,7 @@ function EntryRow({
   // Secondary controls stay out of the way until the row is hovered, focused or selected (always shown on touch screens).
   const reveal = on
     ? "flex"
-    : "hidden pointer-fine:flex transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100";
+    : "hidden pointer-fine:flex transition-opacity pointer-fine:opacity-0 pointer-fine:pointer-events-none pointer-fine:group-hover:opacity-100 pointer-fine:group-hover:pointer-events-auto pointer-fine:group-focus-within:opacity-100 pointer-fine:group-focus-within:pointer-events-auto";
   const anySaved = saved.favorites || saved.want_to_go;
   const tool = "h-7 px-2 rounded-md hover:bg-sand text-muted hover:text-ink inline-flex items-center gap-1 text-[12px] font-semibold disabled:opacity-30";
   return (
@@ -277,7 +277,7 @@ function EntryRow({
             onDone={() => setRenaming(false)}
           />
         ) : (
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="relative flex items-center gap-2 min-w-0">
           <div
             data-place-name
             title={e.display_name ? `Google name: ${e.original_name}` : undefined}
@@ -289,7 +289,7 @@ function EntryRow({
               e.place.name
             )}
           </div>
-          <div className={`items-center shrink-0 gap-0.5 ${reveal}`}>
+          <div className={`absolute right-0 -top-1 z-10 items-center gap-0.5 rounded-full bg-paper border border-line shadow-[var(--shadow-card)] px-1 py-0.5 ${reveal}`}>
             {!anySaved && <PlaceSaveButtons placeId={e.place.id} placeName={e.place.name} initial={saved} signedIn={signedIn} />}
             {edit && (
               <>
