@@ -1,69 +1,99 @@
-import Image from "next/image";
+import Link from "next/link";
+import { getCities, getFollowingIds, getListCards, getViewer } from "@/lib/data";
+import { ListGrid } from "@/components/list-card";
+import { CoverPhoto } from "@/components/preview-tile";
+import { defaultCity } from "@/lib/city-guess";
 
-export default function Home() {
+export default async function Home() {
+  const [viewer, cities] = await Promise.all([getViewer(), getCities()]);
+  const homeCity = defaultCity(cities, viewer?.profile.home_city_id);
+  const following = viewer ? await getFollowingIds(viewer.id) : [];
+
+  const [fromFollowing, hotInCity, fresh] = await Promise.all([
+    following.length ? getListCards({ ownerIds: following, order: "updated", limit: 9 }) : Promise.resolve([]),
+    homeCity ? getListCards({ cityId: homeCity.id, order: "hot", limit: 9 }) : Promise.resolve([]),
+    getListCards({ order: "new", limit: 6 }),
+  ]);
+
+  const cover = hotInCity.flatMap((l) => l.preview).find((p) => p.photoUrl) ?? hotInCity[0]?.preview[0];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <main className="mx-auto max-w-[1200px] px-6 pt-10 pb-16">
+      <section aria-labelledby="about-gotos" className="relative -mx-6 -mt-10 mb-14">
+        <CoverPhoto place={cover} color="var(--color-bg)" className="h-[300px] sm:h-[400px]">
+          <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/55 to-bg/30" />
+          <div className="absolute inset-0 bg-gradient-to-r from-bg via-transparent to-bg" />
+        </CoverPhoto>
+        <div className="relative -mt-28 sm:-mt-36 px-6 text-center">
+          <h1 id="about-gotos" className="font-display text-[28px] sm:text-[40px] font-semibold leading-[1.25] tracking-tight text-ink">
+            Keep the places you love.
+            <br />
+            Save the ones you want to go.
+            <br />
+            Tell your friends what&apos;s good in every city.
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+          <div className="mt-7 flex flex-col items-center gap-3">
+            <Link
+              href={viewer ? "/lists/new" : "/login"}
+              className="h-11 px-7 rounded-md bg-accent text-on-accent hover:text-on-accent text-[15px] font-semibold tracking-wide inline-flex items-center"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              {viewer ? "Make a list" : "Get started, it’s free!"}
+            </Link>
+            <p className="text-sm text-muted">Your social travel diary. Remember where you&apos;ve been, discover where to go next.</p>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="px-6 mt-12">
+          <div className="text-[11px] font-semibold tracking-[0.18em] uppercase text-muted mb-3">Go-Tos lets you&hellip;</div>
+          <ul className="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              ["♡", "Keep your own Favorites and Want to Go lists, private until you share them."],
+              ["▲", "Vote on every list, and on every pick inside it, so the best places rise."],
+              ["☰", "Make lists of your go-to places, or import them from Google Maps or a link."],
+              ["★", "Browse each city’s top lists by topic: food, things to do, nightlife and more."],
+              ["✎", "Leave a note on each pick and talk it over with other Keepers."],
+              ["◎", "Follow Keepers whose taste you trust and save the lists you want to keep."],
+            ].map(([icon, body]) => (
+              <li key={body} className="flex items-start gap-3 rounded-md bg-paper/80 px-4 py-3.5 text-[13px] leading-relaxed text-ink-2">
+                <span aria-hidden className="text-accent w-4 text-center shrink-0">{icon}</span>
+                <span>{body}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-faint mt-3">Lists only. No star ratings, no paid placement. A pick can never be bought.</p>
         </div>
-      </main>
-    </div>
+      </section>
+
+      {viewer && (
+        <section className="mb-12">
+          <h2 className="font-display text-[32px] font-semibold mb-5">From Keepers you follow</h2>
+          <ListGrid
+            lists={fromFollowing}
+            showCity
+            empty={
+              <>
+                You&apos;re not following anyone yet. Find Keepers on{" "}
+                {homeCity ? <Link href={`/${homeCity.slug}`} className="text-accent font-semibold">{homeCity.name}&apos;s page</Link> : "a city page"}.
+              </>
+            }
+          />
+        </section>
+      )}
+
+      {homeCity && (
+        <section className="mb-12">
+          <div className="flex items-baseline gap-4 mb-5">
+            <h2 className="font-display text-[32px] font-semibold flex-1">Rising in {homeCity.name}</h2>
+            <Link href={`/${homeCity.slug}`} className="text-sm font-semibold text-accent">All {homeCity.name} lists</Link>
+          </div>
+          <ListGrid lists={hotInCity} />
+        </section>
+      )}
+
+      <section>
+        <h2 className="font-display text-[32px] font-semibold mb-5">Just published</h2>
+        <ListGrid lists={fresh} showCity />
+      </section>
+    </main>
   );
 }

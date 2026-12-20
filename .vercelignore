@@ -1,0 +1,5 @@
+.env*
+!.env.example
+e2e/out
+supabase/.temp
+supabase/.branches
