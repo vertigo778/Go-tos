@@ -79,6 +79,10 @@ export type Entry = {
   list_id: string;
   position: number;
   note: string | null;
+  /** Owner's own name for the place; place.name already reflects it. */
+  display_name: string | null;
+  /** The place's real name, before any rename. */
+  original_name: string;
   upvotes: number;
   downvotes: number;
   score: number;

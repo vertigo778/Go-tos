@@ -163,6 +163,22 @@ try {
   await page.getByRole("button", { name: /Remove Secret sunset bench/ }).click();
   await page.locator("ol li [data-place-name]", { hasText: "Secret sunset bench" }).waitFor({ state: "detached" });
   step("owner drops a named custom spot by right-clicking the map");
+
+  // Owner gives a place their own name, then clears it to get the real name back.
+  await page.getByRole("button", { name: "Rename Griffith Observatory" }).click();
+  await page.getByLabel("New name for Griffith Observatory").fill("The Observatory");
+  await page.getByLabel("New name for Griffith Observatory").press("Enter");
+  await page.locator("ol li [data-place-name]", { hasText: "The Observatory" }).waitFor();
+  await sleep(500);
+  await page.reload();
+  await page.locator("ol li [data-place-name]", { hasText: "The Observatory" }).waitFor();
+  await page.getByRole("button", { name: "Rename The Observatory" }).click();
+  await page.getByLabel("New name for Griffith Observatory").fill("");
+  await page.getByLabel("New name for Griffith Observatory").press("Enter");
+  await sleep(500);
+  await page.reload();
+  await page.locator("ol li [data-place-name]", { hasText: "Griffith Observatory" }).waitFor();
+  step("owner renames a place on their list and can reset it");
   step("owner adds from the map search, renames and removes inline");
 
   // Copy Maya's list

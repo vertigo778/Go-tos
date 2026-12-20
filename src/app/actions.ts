@@ -430,6 +430,19 @@ export async function addCustomSpot(listId: string, spot: { name: string; lat: n
   }
 }
 
+/** Owner's own name for a place on their list; empty goes back to the place's real name. */
+export async function renameEntry(entryId: string, name: string): Promise<ActionResult> {
+  await requireViewer();
+  if (!isUuid(entryId)) return { error: "Invalid place" };
+  const clean = name.replace(/\s+/g, " ").trim().slice(0, 120);
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("list_entries").update({ display_name: clean || null }).eq("id", entryId).select("list_id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Only the list's owner can rename places" };
+  revalidateList(data[0].list_id as string);
+  return {};
+}
+
 export async function updateEntryNote(entryId: string, note: string): Promise<ActionResult> {
   await requireViewer();
   const clean = note.replace(/[\r\n]+/g, " ").trim().slice(0, 280);

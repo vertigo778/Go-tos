@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition, type ReactNode } from "react";
-import { addCustomSpot, removeEntry, reorderEntries } from "@/app/actions";
+import { addCustomSpot, removeEntry, renameEntry, reorderEntries } from "@/app/actions";
 import { NoteField } from "@/components/entry-editor";
 import { DownIcon, UpIcon } from "@/components/icons";
 import { PlaceMap, type MapPin } from "@/components/place-map";
@@ -238,9 +238,17 @@ function EntryRow({
   edit?: { canMove: boolean; first: boolean; last: boolean; onMove: (d: -1 | 1) => void; onRemove: () => void };
 }) {
   const { photo, rating, ratingCount } = usePlaceExtras(e.place.google_place_id);
+  const [renaming, setRenaming] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   const votes = e.upvotes + e.downvotes;
   const keeperPct = votes >= 3 ? Math.round((e.upvotes / votes) * 100) : null;
   const meta = [e.place.primary_type, priceLabel(e.place.price_level)].filter(Boolean).join(" · ");
+  // Secondary controls stay out of the way until the row is hovered, focused or selected (always shown on touch screens).
+  const reveal = on
+    ? ""
+    : "transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100";
+  const anySaved = saved.favorites || saved.want_to_go;
+  const tool = "h-7 px-2 rounded-md hover:bg-sand text-muted hover:text-ink inline-flex items-center gap-1 text-[12px] font-semibold disabled:opacity-30";
   return (
     <li
       id={`entry-${e.id}`}
@@ -249,39 +257,52 @@ function EntryRow({
       onClick={(ev) => {
         if (!(ev.target as HTMLElement).closest("a,button,input,textarea")) onSelect();
       }}
-      className={`flex gap-3 items-start px-2 py-3 border-b border-line rounded-lg cursor-pointer transition-colors ${on ? "bg-accent-wash" : hot ? "bg-sand/70" : ""}`}
+      className={`group flex gap-3 items-start px-2 py-3 border-b border-line/70 rounded-lg cursor-pointer transition-colors ${on ? "bg-accent-wash" : hot ? "bg-sand/60" : ""}`}
     >
-      <span className={`font-display text-[22px] leading-none font-extrabold w-6 shrink-0 text-center pt-1 ${e.is_flagged ? "text-faint line-through" : "text-accent"}`}>
+      <span className={`font-display text-[20px] leading-none font-bold w-6 shrink-0 text-center pt-1 ${e.is_flagged ? "text-faint line-through" : "text-accent"}`}>
         {rank}
       </span>
-      <div className={`shrink-0 w-14 h-14 rounded-lg overflow-hidden bg-sand ${e.is_flagged ? "grayscale opacity-60" : ""}`}>
+      <div className={`shrink-0 w-12 h-12 rounded-lg overflow-hidden bg-sand ${e.is_flagged ? "grayscale opacity-60" : ""}`}>
         {photo && (
           // eslint-disable-next-line @next/next/no-img-element -- stored place photo
-          <img src={photo.uri} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
+          <img src={photo.uri} alt="" title={photo.author ? `Photo: ${photo.author}` : undefined} className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <div data-place-name className={`font-display text-[18px] font-semibold leading-snug truncate ${e.is_flagged ? "text-muted" : ""}`}>
-          {e.place.maps_uri ? (
-            <a href={e.place.maps_uri} target="_blank" rel="noopener noreferrer">{e.place.name}</a>
-          ) : (
-            e.place.name
-          )}
-        </div>
-        <div className="text-[12.5px] text-muted truncate">
-          {e.place.neighborhood && <span className="text-ink-2">{e.place.neighborhood}</span>}
+        {renaming && edit ? (
+          <EntryNameField
+            entryId={e.id}
+            initial={e.display_name ?? ""}
+            original={e.original_name}
+            onDone={() => setRenaming(false)}
+          />
+        ) : (
+          <div
+            data-place-name
+            title={e.display_name ? `Google name: ${e.original_name}` : undefined}
+            className={`font-display text-[17px] font-semibold leading-snug truncate ${e.is_flagged ? "text-muted" : ""}`}
+          >
+            {e.place.maps_uri ? (
+              <a href={e.place.maps_uri} target="_blank" rel="noopener noreferrer">{e.place.name}</a>
+            ) : (
+              e.place.name
+            )}
+          </div>
+        )}
+        <div className="text-[12px] text-muted truncate">
+          {e.place.neighborhood}
           {e.place.neighborhood && (rating != null || meta) && " · "}
           {rating != null && (
             <span title="Google rating">
-              <span className="text-gold">★</span> <span className="text-ink-2">{rating.toFixed(1)}</span>
+              <span className="text-gold">★</span> {rating.toFixed(1)}
               {ratingCount != null && ` (${ratingCount.toLocaleString()})`}
               {meta && " · "}
             </span>
           )}
           {meta}
         </div>
-        {edit ? (
-          <div className="mt-1.5">
+        {edit && (e.note || noteOpen) ? (
+          <div className="mt-1">
             <NoteField entryId={e.id} initial={e.note ?? ""} inline />
           </div>
         ) : (
@@ -293,13 +314,40 @@ function EntryRow({
             record stands.
           </p>
         )}
-        <div className="mt-1.5 flex items-center gap-2 min-w-0">
-          <PlaceSaveButtons placeId={e.place.id} placeName={e.place.name} initial={saved} signedIn={signedIn} />
+        <div className="mt-1 flex items-center gap-2 min-w-0 min-h-7">
           {!e.is_flagged && keeperPct != null && (
-            <span className="text-[12px] font-semibold text-accent whitespace-nowrap">{keeperPct}% say it&apos;s a keeper</span>
+            <span className="text-[12px] font-semibold text-accent whitespace-nowrap">{keeperPct}% keeper</span>
+          )}
+          <div className={anySaved ? "" : reveal}>
+            <PlaceSaveButtons placeId={e.place.id} placeName={e.place.name} initial={saved} signedIn={signedIn} />
+          </div>
+          {edit && (
+            <div className={`flex items-center ${reveal}`}>
+              <button aria-label={`Rename ${e.place.name}`} onClick={() => setRenaming(true)} className={tool}>
+                Rename
+              </button>
+              {!e.note && !noteOpen && (
+                <button onClick={() => setNoteOpen(true)} className={tool}>
+                  Note
+                </button>
+              )}
+              {edit.canMove && (
+                <>
+                  <button aria-label={`Move ${e.place.name} up`} disabled={edit.first} onClick={() => edit.onMove(-1)} className={tool}>
+                    <UpIcon size={14} />
+                  </button>
+                  <button aria-label={`Move ${e.place.name} down`} disabled={edit.last} onClick={() => edit.onMove(1)} className={tool}>
+                    <DownIcon size={14} />
+                  </button>
+                </>
+              )}
+              <button aria-label={`Remove ${e.place.name}`} onClick={edit.onRemove} className={`${tool} hover:text-heat text-base`}>
+                ×
+              </button>
+            </div>
           )}
           {photo?.author && (
-            <span className="ml-auto text-[10.5px] text-faint truncate">
+            <span className={`ml-auto text-[10.5px] text-faint truncate ${reveal}`}>
               Photo:{" "}
               {photo.authorUri ? (
                 <a href={photo.authorUri} target="_blank" rel="noopener noreferrer" className="underline">{photo.author}</a>
@@ -310,26 +358,52 @@ function EntryRow({
           )}
         </div>
       </div>
-      <div className="flex flex-col items-end gap-1 shrink-0">
+      <div className="shrink-0">
         <VoteControl kind="entry" id={e.id} score={e.score} initial={vote} />
-        {edit && (
-          <div className="flex items-center gap-0.5 mt-1">
-            {edit.canMove && (
-              <>
-                <button aria-label={`Move ${e.place.name} up`} disabled={edit.first} onClick={() => edit.onMove(-1)} className="w-7 h-7 rounded-md hover:bg-sand flex items-center justify-center disabled:opacity-30">
-                  <UpIcon size={15} />
-                </button>
-                <button aria-label={`Move ${e.place.name} down`} disabled={edit.last} onClick={() => edit.onMove(1)} className="w-7 h-7 rounded-md hover:bg-sand flex items-center justify-center disabled:opacity-30">
-                  <DownIcon size={15} />
-                </button>
-              </>
-            )}
-            <button aria-label={`Remove ${e.place.name}`} onClick={edit.onRemove} className="w-7 h-7 rounded-md hover:bg-sand text-muted hover:text-accent flex items-center justify-center text-lg leading-none">
-              ×
-            </button>
-          </div>
-        )}
       </div>
     </li>
+  );
+}
+
+/** Owner renames a place on their list; empty goes back to the real name. */
+function EntryNameField({ entryId, initial, original, onDone }: { entryId: string; initial: string; original: string; onDone: () => void }) {
+  const [value, setValue] = useState(initial || original);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const save = () => {
+    const next = value.trim() === original ? "" : value.trim();
+    if (next === initial) return onDone();
+    start(async () => {
+      const res = await renameEntry(entryId, next);
+      if (res.error) setError(res.error);
+      else onDone();
+    });
+  };
+  return (
+    <div>
+      <input
+        autoFocus
+        value={value}
+        maxLength={120}
+        disabled={pending}
+        onChange={(ev) => setValue(ev.target.value)}
+        onFocus={(ev) => ev.currentTarget.select()}
+        onBlur={save}
+        onKeyDown={(ev) => {
+          if (ev.key === "Enter") ev.currentTarget.blur();
+          if (ev.key === "Escape") onDone();
+        }}
+        placeholder={original}
+        aria-label={`New name for ${original}`}
+        className="w-full -mx-1.5 px-1.5 py-0.5 rounded-md border border-line-2 focus:border-accent outline-none bg-bg font-display text-[17px] font-semibold"
+      />
+      <div className="text-[11px] text-muted mt-0.5">
+        {error ?? (
+          <>
+            Your name for it. Clear it to use &ldquo;{original}&rdquo;.
+          </>
+        )}
+      </div>
+    </div>
   );
 }

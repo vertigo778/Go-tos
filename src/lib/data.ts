@@ -10,7 +10,7 @@ const LIST_CARD_SELECT = `
   *,
   owner:profiles!lists_owner_id_fkey(username, display_name, avatar_url),
   city:cities!lists_city_id_fkey(slug, name),
-  list_entries(position, place:places(name, neighborhood, google_place_id, place_media(photo_path)))
+  list_entries(position, display_name, place:places(name, neighborhood, google_place_id, place_media(photo_path)))
 `;
 
 type RawCard = ListRow & {
@@ -18,6 +18,7 @@ type RawCard = ListRow & {
   city: ListCard["city"];
   list_entries: {
     position: number;
+    display_name: string | null;
     place: { name: string; neighborhood: string | null; google_place_id: string | null; place_media: { photo_path: string | null } | null } | null;
   }[];
 };
@@ -33,7 +34,7 @@ function toCard(r: RawCard): ListCard {
       .sort((a, b) => a.position - b.position)
       .slice(0, 3)
       .map((e) => ({
-        name: e.place?.name ?? "",
+        name: e.display_name ?? e.place?.name ?? "",
         neighborhood: e.place?.neighborhood ?? null,
         googlePlaceId: e.place?.google_place_id ?? null,
         photoUrl: photoUrl(e.place?.place_media?.photo_path),
@@ -224,7 +225,11 @@ async function loadListDetail(list: ListRow): Promise<ListDetail | null> {
   const rawEntries = (entriesRes.data ?? []) as Omit<Entry, "place">[] & { place_id: string }[];
   const places = await getPlaces(rawEntries.map((e) => (e as unknown as { place_id: string }).place_id));
   const entries: Entry[] = rawEntries
-    .map((e) => ({ ...e, place: places.get((e as unknown as { place_id: string }).place_id)! }))
+    .map((e) => {
+      const place = places.get((e as unknown as { place_id: string }).place_id)!;
+      const own = (e as unknown as { display_name: string | null }).display_name;
+      return { ...e, original_name: place?.name ?? "", place: place && own ? { ...place, name: own } : place };
+    })
     .filter((e) => !!e.place);
 
   let listVote: -1 | 0 | 1 = 0;
