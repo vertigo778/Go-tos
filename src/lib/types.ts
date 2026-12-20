@@ -74,6 +74,8 @@ export type ListCard = ListRow & {
 /** First places on a list, for card thumbnails. photoUrl is our stored copy, if any. */
 export type PreviewPlace = { name: string; neighborhood: string | null; googlePlaceId: string | null; photoUrl: string | null };
 
+export type EntryPhoto = { id: string; url: string };
+
 export type Entry = {
   id: string;
   list_id: string;
@@ -83,7 +85,8 @@ export type Entry = {
   display_name: string | null;
   /** The place's real name, before any rename. */
   original_name: string;
-  /** Owner's own photo for this place on this list, shown instead of Google's. */
+  /** Owner's own photos for this place on this list (oldest first); the first is the cover, shown instead of Google's. */
+  photos: EntryPhoto[];
   photo_url: string | null;
   upvotes: number;
   downvotes: number;

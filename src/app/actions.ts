@@ -445,8 +445,22 @@ export async function renameEntry(entryId: string, name: string): Promise<Action
 
 const ENTRY_PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
-/** Owner adds (or replaces) their own photo for a place on their list. */
-export async function setEntryPhoto(form: FormData): Promise<ActionResult & { url?: string }> {
+const MAX_ENTRY_PHOTOS = 30;
+
+/** Checks the viewer owns the list an entry is on. */
+async function ownedEntry(entryId: string, viewerId: string) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("list_entries")
+    .select("id, list_id, list:lists!inner(owner_id)")
+    .eq("id", entryId)
+    .maybeSingle();
+  const ownerId = (data?.list as unknown as { owner_id: string } | null)?.owner_id;
+  return data && ownerId === viewerId ? { id: data.id as string, listId: data.list_id as string } : null;
+}
+
+/** Owner adds one photo to a place's gallery (the browser sends them one at a time). */
+export async function addEntryPhoto(form: FormData): Promise<ActionResult & { photo?: { id: string; url: string } }> {
   const viewer = await requireViewer();
   const entryId = String(form.get("entryId") ?? "");
   const file = form.get("photo");
@@ -456,40 +470,37 @@ export async function setEntryPhoto(form: FormData): Promise<ActionResult & { ur
   if (!ext) return { error: "Use a JPEG, PNG or WebP photo" };
   if (file.size > 3 * 1024 * 1024) return { error: "That photo is too big (3 MB max)" };
 
-  const supabase = await createClient();
-  const { data: entry } = await supabase
-    .from("list_entries")
-    .select("id, list_id, photo_path, list:lists!inner(owner_id)")
-    .eq("id", entryId)
-    .maybeSingle();
-  const ownerId = (entry?.list as unknown as { owner_id: string } | null)?.owner_id;
-  if (!entry || ownerId !== viewer.id) return { error: "Only the list's owner can add photos" };
-
+  const entry = await ownedEntry(entryId, viewer.id);
+  if (!entry) return { error: "Only the list's owner can add photos" };
   const admin = createAdminClient();
-  const path = `${entry.list_id}/${entryId}-${Date.now().toString(36)}.${ext}`;
+  const { count } = await admin.from("entry_photos").select("id", { count: "exact", head: true }).eq("entry_id", entryId);
+  if ((count ?? 0) >= MAX_ENTRY_PHOTOS) return { error: `A place can have up to ${MAX_ENTRY_PHOTOS} photos` };
+
+  const path = `${entry.listId}/${entryId}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.${ext}`;
   const up = await admin.storage.from("entry-photos").upload(path, file, { contentType: file.type, upsert: false });
   if (up.error) return { error: "Couldn't save the photo. Try again." };
-  const { error } = await supabase.from("list_entries").update({ photo_path: path }).eq("id", entryId);
-  if (error) {
+  const { data, error } = await admin.from("entry_photos").insert({ entry_id: entryId, path }).select("id").single();
+  if (error || !data) {
     await admin.storage.from("entry-photos").remove([path]);
-    return { error: error.message };
+    return { error: error?.message ?? "Couldn't save the photo" };
   }
-  if (entry.photo_path) await admin.storage.from("entry-photos").remove([entry.photo_path as string]);
-  revalidateList(entry.list_id as string);
-  return { url: entryPhotoUrl(path)! };
+  revalidateList(entry.listId);
+  return { photo: { id: data.id as string, url: entryPhotoUrl(path)! } };
 }
 
-/** Owner removes their photo; the Google photo (if any) shows again. */
-export async function clearEntryPhoto(entryId: string): Promise<ActionResult> {
-  await requireViewer();
-  if (!isUuid(entryId)) return { error: "Invalid place" };
-  const supabase = await createClient();
-  const { data: before } = await supabase.from("list_entries").select("photo_path").eq("id", entryId).maybeSingle();
-  const { data, error } = await supabase.from("list_entries").update({ photo_path: null }).eq("id", entryId).select("list_id");
+/** Owner deletes one photo from a place's gallery. */
+export async function deleteEntryPhoto(photoId: string): Promise<ActionResult> {
+  const viewer = await requireViewer();
+  if (!isUuid(photoId)) return { error: "Invalid photo" };
+  const admin = createAdminClient();
+  const { data: photo } = await admin.from("entry_photos").select("id, entry_id, path").eq("id", photoId).maybeSingle();
+  if (!photo) return {};
+  const entry = await ownedEntry(photo.entry_id as string, viewer.id);
+  if (!entry) return { error: "Only the list's owner can delete photos" };
+  const { error } = await admin.from("entry_photos").delete().eq("id", photoId);
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Only the list's owner can change photos" };
-  if (before?.photo_path) await createAdminClient().storage.from("entry-photos").remove([before.photo_path as string]);
-  revalidateList(data[0].list_id as string);
+  await admin.storage.from("entry-photos").remove([photo.path as string]);
+  revalidateList(entry.listId);
   return {};
 }
 

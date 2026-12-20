@@ -180,23 +180,41 @@ try {
   await page.locator("ol li [data-place-name]", { hasText: "Griffith Observatory" }).waitFor();
   step("owner renames a place on their list and can reset it");
 
-  // Owner adds their own photo to a place (resized in the browser), then removes it.
+  // Photo gallery: owner adds two photos at once, sees them on the row and the map pin, deletes them.
   const png = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
     "base64",
   );
-  await page.getByLabel("Photo file for Griffith Observatory").setInputFiles({ name: "mine.png", mimeType: "image/png", buffer: png });
-  const ownImg = page.locator("ol li", { hasText: "Griffith Observatory" }).locator("img[src*='entry-photos']");
-  await ownImg.waitFor();
+  const griffithRow = page.locator("ol li", { hasText: "Griffith Observatory" });
+  await griffithRow.getByRole("button", { name: "Photos of Griffith Observatory", exact: true }).click();
+  const gallery = page.getByRole("dialog", { name: "Photos of Griffith Observatory" });
+  await gallery.getByText("No photos yet").waitFor();
+  await gallery.getByLabel("Photo files for Griffith Observatory").setInputFiles([
+    { name: "one.png", mimeType: "image/png", buffer: png },
+    { name: "two.png", mimeType: "image/png", buffer: png },
+  ]);
+  await gallery.getByText("2 of 2").waitFor();
+  await gallery.getByRole("button", { name: "Previous photo" }).click();
+  await gallery.getByText("1 of 2").waitFor();
+  await page.keyboard.press("Escape");
+  await gallery.waitFor({ state: "detached" });
+  await griffithRow.locator("img[src*='entry-photos']").waitFor();
   await page.reload();
-  await ownImg.waitFor();
-  await page.locator("ol li", { hasText: "Griffith Observatory" }).locator("> span").first().click(); // select the row
-  await page.locator("ol li", { hasText: "Griffith Observatory" }).getByRole("button", { name: "Remove", exact: true }).click();
-  await ownImg.waitFor({ state: "detached" });
+  await griffithRow.locator("img[src*='entry-photos']").waitFor();
+  // From the map: select the pin, then its camera button opens the same gallery.
+  await page.getByTestId("sketch-map").getByRole("button", { name: /Griffith Observatory/ }).first().click();
+  await page.locator('[data-testid=sketch-map] span[role=button][aria-label="Photos of Griffith Observatory"]').click();
+  await gallery.getByText("1 of 2").waitFor();
+  for (const left of ["1 of 1", "No photos yet"]) {
+    await gallery.getByRole("button", { name: "Delete photo" }).click();
+    await gallery.getByRole("button", { name: "Delete", exact: true }).click();
+    await gallery.getByText(left).waitFor();
+  }
+  await page.keyboard.press("Escape");
   await sleep(500);
   await page.reload();
-  if ((await ownImg.count()) !== 0) throw new Error("own photo not removed");
-  step("owner adds their own photo to a place and removes it");
+  if ((await griffithRow.locator("img[src*='entry-photos']").count()) !== 0) throw new Error("gallery photos not deleted");
+  step("owner adds several photos in the gallery (from the row and the map) and deletes them");
   step("owner adds from the map search, renames and removes inline");
 
   // Copy Maya's list

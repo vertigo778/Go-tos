@@ -1,16 +1,17 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { addCustomSpot, clearEntryPhoto, removeEntry, renameEntry, reorderEntries, setEntryPhoto } from "@/app/actions";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { addCustomSpot, removeEntry, renameEntry, reorderEntries } from "@/app/actions";
 import { NoteField } from "@/components/entry-editor";
-import { DownIcon, UpIcon } from "@/components/icons";
+import { CameraIcon, DownIcon, UpIcon } from "@/components/icons";
+import { PhotoGallery } from "@/components/photo-gallery";
 import { PlaceMap, type MapPin } from "@/components/place-map";
 import { PlacePicker } from "@/components/place-picker";
 import { PlaceSaveButtons, VoteControl } from "@/components/social-buttons";
 import { usePlaceExtras } from "@/components/use-place-photo";
 import { priceLabel } from "@/lib/format";
-import { resizeImage } from "@/lib/resize-image";
-import type { Entry } from "@/lib/types";
+import { mapsLink } from "@/lib/maps-link";
+import type { Entry, EntryPhoto } from "@/lib/types";
 
 /**
  * Google Maps-style list page: list on the left, a big map on the right that
@@ -45,10 +46,21 @@ export function ListBody({
   // Owner edits update this right away; the server's copy replaces it on refresh.
   const [items, setItems] = useState(entries);
   const [source, setSource] = useState(entries);
+  // Gallery: which place's photos are open, and photo edits made since the last refresh.
+  const [galleryFor, setGalleryFor] = useState<string | null>(null);
+  const [photoEdits, setPhotoEdits] = useState<Record<string, EntryPhoto[]>>({});
   if (source !== entries) {
     setSource(entries);
     setItems(entries);
+    setPhotoEdits({});
   }
+
+  const photosOf = (e: Entry) => photoEdits[e.id] ?? e.photos;
+  const openGallery = (id: string) => {
+    setSelected(id);
+    setGalleryFor(id);
+  };
+  const galleryEntry = galleryFor ? items.find((x) => x.id === galleryFor) : undefined;
 
   const rankOf = useMemo(() => new Map(items.map((e, i) => [e.id, i + 1])), [items]);
   const live = items.filter((e) => !e.is_flagged);
@@ -66,11 +78,12 @@ export function ListBody({
           lat: e.place.lat!,
           lng: e.place.lng!,
           googlePlaceId: e.place.google_place_id,
-          photoUrl: e.photo_url,
+          photoUrl: (photoEdits[e.id] ?? e.photos)[0]?.url ?? null,
+          photoCount: (photoEdits[e.id] ?? e.photos).length,
           priceLevel: e.place.price_level,
           dim: e.is_flagged,
         })),
-    [items, rankOf, showFlagged],
+    [items, rankOf, showFlagged, photoEdits],
   );
 
   const selectFromMap = (id: string) => {
@@ -119,6 +132,9 @@ export function ListBody({
       saved={{ favorites: !!myPlaces?.favorites.includes(e.place.id), want_to_go: !!myPlaces?.want_to_go.includes(e.place.id) }}
       signedIn={!!myPlaces}
       onSelect={() => setSelected(e.id)}
+      photos={photosOf(e)}
+      onOpenPhotos={() => openGallery(e.id)}
+      canAddPhotos={!!owner}
       onHover={(h) => setHovered(h ? e.id : null)}
       edit={
         owner
@@ -160,6 +176,10 @@ export function ListBody({
             selected={selected}
             hovered={hovered}
             onSelect={selectFromMap}
+            onOpenPhotos={(id) => {
+              selectFromMap(id);
+              setGalleryFor(id);
+            }}
             onHover={setHovered}
             center={center}
             onAddSpot={
@@ -212,6 +232,18 @@ export function ListBody({
         )}
         {footer}
       </div>
+      {galleryEntry && (
+        <PhotoGallery
+          key={galleryEntry.id}
+          entryId={galleryEntry.id}
+          placeName={galleryEntry.place.name}
+          googlePlaceId={galleryEntry.place.google_place_id}
+          photos={photosOf(galleryEntry)}
+          canEdit={!!owner}
+          onChange={(ps) => setPhotoEdits((m) => ({ ...m, [galleryEntry.id]: ps }))}
+          onClose={() => setGalleryFor(null)}
+        />
+      )}
     </div>
   );
 }
@@ -226,6 +258,9 @@ function EntryRow({
   signedIn,
   onSelect,
   onHover,
+  photos,
+  onOpenPhotos,
+  canAddPhotos,
   edit,
 }: {
   entry: Entry;
@@ -237,35 +272,17 @@ function EntryRow({
   signedIn: boolean;
   onSelect: () => void;
   onHover: (h: boolean) => void;
+  photos: EntryPhoto[];
+  onOpenPhotos: () => void;
+  canAddPhotos: boolean;
   edit?: { canMove: boolean; first: boolean; last: boolean; onMove: (d: -1 | 1) => void; onRemove: () => void };
 }) {
   const { photo, rating, ratingCount } = usePlaceExtras(e.place.google_place_id);
-  // Owner's own photo wins over Google's; undefined = use what the server sent.
-  const [ownPhoto, setOwnPhoto] = useState<string | null | undefined>(undefined);
-  const mine = ownPhoto === undefined ? e.photo_url : ownPhoto;
+  // Owner's photos come first; Google's photo is the fallback (and the last slide in the gallery).
+  const mine = photos[0]?.url ?? null;
   const thumb = mine ?? photo?.uri ?? null;
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [photoBusy, startPhoto] = useTransition();
-  const [photoError, setPhotoError] = useState<string | null>(null);
-  const pickPhoto = () => fileRef.current?.click();
-  const uploadPhoto = (file: File) =>
-    startPhoto(async () => {
-      setPhotoError(null);
-      const small = await resizeImage(file);
-      const form = new FormData();
-      form.set("entryId", e.id);
-      form.set("photo", small);
-      const res = await setEntryPhoto(form);
-      if (res.error) setPhotoError(res.error);
-      else setOwnPhoto(res.url ?? null);
-    });
-  const removePhoto = () =>
-    startPhoto(async () => {
-      setPhotoError(null);
-      const res = await clearEntryPhoto(e.id);
-      if (res.error) setPhotoError(res.error);
-      else setOwnPhoto(null);
-    });
+  const photoTotal = photos.length + (photo ? 1 : 0);
+  const mapsHref = mapsLink(e.place);
   const [renaming, setRenaming] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const votes = e.upvotes + e.downvotes;
@@ -293,40 +310,23 @@ function EntryRow({
       <div className={`relative shrink-0 w-12 h-12 rounded-lg overflow-hidden bg-sand ${e.is_flagged ? "grayscale opacity-60" : ""}`}>
         {thumb && (
           // eslint-disable-next-line @next/next/no-img-element -- stored place photo
-          <img
-            src={thumb}
-            alt=""
-            title={mine ? "Photo added by the list's owner" : photo?.author ? `Photo: ${photo.author}` : undefined}
-            className="w-full h-full object-cover"
-            referrerPolicy="no-referrer"
-            loading="lazy"
-          />
+          <img src={thumb} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
         )}
-        {edit && !thumb && (
+        {(thumb || canAddPhotos) && (
           <button
             type="button"
-            aria-label={`Add a photo of ${e.place.name}`}
-            title="Add your photo"
-            onClick={pickPhoto}
-            className="absolute inset-0 flex items-center justify-center text-faint hover:text-ink text-[20px] leading-none"
+            aria-label={`Photos of ${e.place.name}`}
+            title={thumb ? "See photos" : "Add photos"}
+            onClick={onOpenPhotos}
+            className={`absolute inset-0 flex items-center justify-center ${thumb ? "text-white opacity-0 hover:opacity-100 focus-visible:opacity-100 bg-black/40 transition-opacity" : "text-faint hover:text-ink"}`}
           >
-            +
+            <CameraIcon size={18} />
           </button>
         )}
-        {photoBusy && <span className="absolute inset-0 bg-black/55 flex items-center justify-center text-[10px] font-semibold text-white">Saving…</span>}
-        {edit && (
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-            aria-label={`Photo file for ${e.place.name}`}
-            className="hidden"
-            onChange={(ev) => {
-              const f = ev.target.files?.[0];
-              ev.target.value = "";
-              if (f) uploadPhoto(f);
-            }}
-          />
+        {photoTotal > 1 && (
+          <span className="pointer-events-none absolute bottom-0.5 right-0.5 rounded bg-black/70 text-white text-[9.5px] font-bold leading-none px-1 py-0.5 inline-flex items-center gap-0.5">
+            <CameraIcon size={9} /> {photoTotal}
+          </span>
         )}
       </div>
       <div className="flex-1 min-w-0">
@@ -344,8 +344,8 @@ function EntryRow({
             title={e.display_name ? `Google name: ${e.original_name}` : undefined}
             className={`min-w-0 flex-1 font-display text-[17px] font-semibold leading-snug truncate ${e.is_flagged ? "text-muted" : ""}`}
           >
-            {e.place.maps_uri ? (
-              <a href={e.place.maps_uri} target="_blank" rel="noopener noreferrer">{e.place.name}</a>
+            {mapsHref ? (
+              <a href={mapsHref} target="_blank" rel="noopener noreferrer">{e.place.name}</a>
             ) : (
               e.place.name
             )}
@@ -356,9 +356,6 @@ function EntryRow({
               <>
                 <button aria-label={`Rename ${e.place.name}`} onClick={() => setRenaming(true)} className={tool}>
                   Rename
-                </button>
-                <button aria-label={`${mine ? "Change" : "Add"} photo of ${e.place.name}`} onClick={pickPhoto} disabled={photoBusy} className={tool}>
-                  Photo
                 </button>
                 {!e.note && !noteOpen && (
                   <button onClick={() => setNoteOpen(true)} className={tool}>
@@ -408,23 +405,12 @@ function EntryRow({
             record stands.
           </p>
         )}
-        {photoError && <p className="mt-1 text-[12px] text-heat">{photoError}</p>}
-        {((!e.is_flagged && keeperPct != null) || anySaved || (on && (mine || photo?.author))) && (
+        {((!e.is_flagged && keeperPct != null) || anySaved || (on && !mine && photo?.author)) && (
           <div className="mt-1 flex items-center gap-2 min-w-0">
             {!e.is_flagged && keeperPct != null && (
               <span className="text-[12px] font-semibold text-accent whitespace-nowrap">{keeperPct}% keeper</span>
             )}
             {anySaved && <PlaceSaveButtons placeId={e.place.id} placeName={e.place.name} initial={saved} signedIn={signedIn} />}
-            {on && mine && (
-              <span className="ml-auto text-[10.5px] text-faint whitespace-nowrap">
-                {edit ? "Your photo · " : "Owner's photo"}
-                {edit && (
-                  <button type="button" onClick={removePhoto} disabled={photoBusy} className="underline hover:text-heat">
-                    Remove
-                  </button>
-                )}
-              </span>
-            )}
             {on && !mine && photo?.author && (
               <span className="ml-auto text-[10.5px] text-faint truncate">
                 Photo:{" "}

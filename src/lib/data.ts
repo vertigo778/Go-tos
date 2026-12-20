@@ -10,7 +10,7 @@ const LIST_CARD_SELECT = `
   *,
   owner:profiles!lists_owner_id_fkey(username, display_name, avatar_url),
   city:cities!lists_city_id_fkey(slug, name),
-  list_entries(position, display_name, photo_path, place:places(name, neighborhood, google_place_id, place_media(photo_path)))
+  list_entries(position, display_name, entry_photos(path, created_at), place:places(name, neighborhood, google_place_id, place_media(photo_path)))
 `;
 
 type RawCard = ListRow & {
@@ -19,13 +19,15 @@ type RawCard = ListRow & {
   list_entries: {
     position: number;
     display_name: string | null;
-    photo_path: string | null;
+    entry_photos: { path: string; created_at: string }[] | null;
     place: { name: string; neighborhood: string | null; google_place_id: string | null; place_media: { photo_path: string | null } | null } | null;
   }[];
 };
 
 const photoUrl = (path: string | null | undefined) =>
   path ? `${SUPABASE_URL}/storage/v1/object/public/place-photos/${path}` : null;
+const firstPhoto = (ps: { path: string; created_at: string }[] | null | undefined) =>
+  ps?.length ? [...ps].sort((a, b) => a.created_at.localeCompare(b.created_at))[0].path : null;
 /** Public URL of an owner's own photo for a list entry. */
 export const entryPhotoUrl = (path: string | null | undefined) =>
   path ? `${SUPABASE_URL}/storage/v1/object/public/entry-photos/${path}` : null;
@@ -41,7 +43,7 @@ function toCard(r: RawCard): ListCard {
         name: e.display_name ?? e.place?.name ?? "",
         neighborhood: e.place?.neighborhood ?? null,
         googlePlaceId: e.place?.google_place_id ?? null,
-        photoUrl: entryPhotoUrl(e.photo_path) ?? photoUrl(e.place?.place_media?.photo_path),
+        photoUrl: entryPhotoUrl(firstPhoto(e.entry_photos)) ?? photoUrl(e.place?.place_media?.photo_path),
       })),
   };
 }
@@ -228,15 +230,29 @@ async function loadListDetail(list: ListRow): Promise<ListDetail | null> {
 
   const rawEntries = (entriesRes.data ?? []) as Omit<Entry, "place">[] & { place_id: string }[];
   const places = await getPlaces(rawEntries.map((e) => (e as unknown as { place_id: string }).place_id));
+  const photosByEntry = new Map<string, { id: string; url: string }[]>();
+  if (rawEntries.length) {
+    const { data: photoRows } = await supabase
+      .from("entry_photos")
+      .select("id, entry_id, path")
+      .in("entry_id", rawEntries.map((e) => e.id))
+      .order("created_at");
+    for (const r of photoRows ?? []) {
+      const list = photosByEntry.get(r.entry_id as string) ?? [];
+      list.push({ id: r.id as string, url: entryPhotoUrl(r.path as string)! });
+      photosByEntry.set(r.entry_id as string, list);
+    }
+  }
   const entries: Entry[] = rawEntries
     .map((e) => {
       const place = places.get((e as unknown as { place_id: string }).place_id)!;
       const own = (e as unknown as { display_name: string | null }).display_name;
-      const photo = (e as unknown as { photo_path: string | null }).photo_path;
+      const photos = photosByEntry.get(e.id) ?? [];
       return {
         ...e,
         original_name: place?.name ?? "",
-        photo_url: entryPhotoUrl(photo),
+        photos,
+        photo_url: photos[0]?.url ?? null,
         place: place && own ? { ...place, name: own } : place,
       };
     })

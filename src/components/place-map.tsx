@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { APIProvider, AdvancedMarker, ColorScheme, Map, useMap } from "@vis.gl/react-google-maps";
 import { MAPS_BROWSER_KEY, MAPS_MAP_ID } from "@/lib/env";
+import { CameraIcon } from "@/components/icons";
 import { usePlaceExtras } from "@/components/use-place-photo";
 import { priceLabel } from "@/lib/format";
 
@@ -15,6 +16,8 @@ export type MapPin = {
   googlePlaceId?: string | null;
   /** Owner's own photo; shown instead of Google's. */
   photoUrl?: string | null;
+  /** Owner's photos of the place (the gallery). */
+  photoCount?: number;
   priceLevel?: number | null;
   dim?: boolean;
 };
@@ -33,6 +36,7 @@ export function PlaceMap({
   onHover,
   center,
   onAddSpot,
+  onOpenPhotos,
 }: {
   pins: MapPin[];
   selected: string | null;
@@ -42,6 +46,8 @@ export function PlaceMap({
   center: { lat: number; lng: number };
   /** Owners only: right-click (long-press on touch) drops a named custom spot. Resolves to an error message, if any. */
   onAddSpot?: (spot: { name: string; lat: number; lng: number }) => Promise<string | undefined>;
+  /** Opens a place's photo gallery (camera button on the selected pin, or clicking it again). */
+  onOpenPhotos?: (id: string) => void;
 }) {
   const [draft, setDraft] = useState<{ lat: number; lng: number } | null>(null);
   // Where the form sits over the map, in pixels. Inputs inside Google's markers can't take focus, so the form is a plain overlay.
@@ -106,20 +112,20 @@ export function PlaceMap({
                 <AdvancedMarker
                   key={p.id}
                   position={{ lat: p.lat, lng: p.lng }}
-                  onClick={() => onSelect(p.id)}
+                  onClick={() => (on && onOpenPhotos ? onOpenPhotos(p.id) : onSelect(p.id))}
                   onMouseEnter={() => onHover?.(p.id)}
                   onMouseLeave={() => onHover?.(null)}
                   title={p.name}
                   zIndex={on ? 1000 : hot ? 999 : pins.length - p.rank}
                 >
-                  <PlacePin pin={p} on={on} hot={hot} />
+                  <PlacePin pin={p} on={on} hot={hot} onOpenPhotos={onOpenPhotos && (() => onOpenPhotos(p.id))} />
                 </AdvancedMarker>
               );
             })}
           </Map>
         </APIProvider>
       ) : (
-        <SketchMap pins={pins} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} center={center} onDrop={drop} draft={draft} form={form} />
+        <SketchMap pins={pins} selected={selected} hovered={hovered} onSelect={onSelect} onOpenPhotos={onOpenPhotos} onHover={onHover} center={center} onDrop={drop} draft={draft} form={form} />
       )}
       {MAPS_BROWSER_KEY && draft && form && draftPx && (
         <div className="absolute z-20 -translate-x-1/2 -translate-y-full" style={{ left: draftPx.x, top: draftPx.y - 14 }}>
@@ -142,7 +148,7 @@ function subscribePointer(cb: () => void) {
 }
 
 /** Photo + name pill with a pointer, like a Google Maps place label. */
-export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: boolean }) {
+export function PlacePin({ pin, on, hot, onOpenPhotos }: { pin: MapPin; on: boolean; hot: boolean; onOpenPhotos?: () => void }) {
   const extras = usePlaceExtras(pin.googlePlaceId);
   const { rating } = extras;
   const photo = pin.photoUrl ? { uri: pin.photoUrl } : extras.photo;
@@ -192,6 +198,30 @@ export function PlacePin({ pin, on, hot }: { pin: MapPin; on: boolean; hot: bool
             </span>
           )}
         </span>
+        {on && onOpenPhotos && (
+          // A span, not a button: on the sketch map the whole pin is already a button.
+          <span
+            role="button"
+            tabIndex={0}
+            aria-label={`Photos of ${pin.name}`}
+            title="Photos"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              onOpenPhotos();
+            }}
+            onKeyDown={(ev) => {
+              if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                ev.stopPropagation();
+                onOpenPhotos();
+              }
+            }}
+            className="-mr-1.5 ml-0.5 shrink-0 inline-flex items-center gap-0.5 rounded-full bg-[#101613] text-white text-[11px] font-bold px-2 h-6 cursor-pointer hover:bg-[#0B7A55]"
+          >
+            <CameraIcon size={13} />
+            {pin.photoCount ? pin.photoCount : null}
+          </span>
+        )}
       </span>
       {/* Pointer in the outline color, like a pin tip. */}
       <span aria-hidden className="w-0 h-0" style={{ borderLeft: "6px solid transparent", borderRight: "6px solid transparent", borderTop: `7px solid ${ring}`, marginTop: ringWidth - 0.5 }} />
@@ -239,11 +269,13 @@ function SketchMap({
   hovered,
   onSelect,
   onHover,
+  onOpenPhotos,
   center,
   onDrop,
   draft,
   form,
 }: {
+  onOpenPhotos?: (id: string) => void;
   pins: MapPin[];
   selected: string | null;
   hovered?: string | null;
@@ -284,14 +316,19 @@ function SketchMap({
       {pins.map((p) => (
         <button
           key={p.id}
-          onClick={() => onSelect(p.id)}
+          onClick={() => (p.id === selected && onOpenPhotos ? onOpenPhotos(p.id) : onSelect(p.id))}
           onMouseEnter={() => onHover?.(p.id)}
           onMouseLeave={() => onHover?.(null)}
           aria-label={p.name}
           className="absolute -translate-x-1/2 -translate-y-full"
           style={{ ...pos(p), zIndex: p.id === selected ? 1000 : p.id === hovered ? 999 : pins.length - p.rank }}
         >
-          <PlacePin pin={p} on={p.id === selected} hot={p.id === selected || p.id === hovered} />
+          <PlacePin
+            pin={p}
+            on={p.id === selected}
+            hot={p.id === selected || p.id === hovered}
+            onOpenPhotos={onOpenPhotos && (() => onOpenPhotos(p.id))}
+          />
         </button>
       ))}
       {draft && form && (
