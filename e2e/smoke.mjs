@@ -84,9 +84,9 @@ try {
 
   // Built-in Favorites / Want to Go lists, private by default.
   await page.goto(`${BASE}/los-angeles/my-la-taco-go-tos-mk3f`);
-  await page.getByRole("button", { name: "Add Sonoratown to Favorites" }).click();
+  await rowTool(page, "Add Sonoratown to Favorites");
   await page.getByRole("button", { name: "Remove Sonoratown from Favorites" }).waitFor();
-  await page.getByRole("button", { name: "Add Holbox to Want to Go" }).click();
+  await rowTool(page, "Add Holbox to Want to Go");
   await page.getByRole("button", { name: "Remove Holbox from Want to Go" }).waitFor();
   await sleep(500);
   await page.goto(`${BASE}/me`);
@@ -120,7 +120,7 @@ try {
   await page.getByLabel("Note").first().fill("Pour-over, then walk up the hill.");
   await page.getByLabel("Note").first().blur();
   await page.getByText("Saved", { exact: true }).waitFor();
-  await page.getByRole("button", { name: /Move Griffith Observatory up/ }).click();
+  await rowTool(page, /Move Griffith Observatory up/);
   await sleep(800);
   // Made as Public, so it went live on the third place.
   await page.reload();
@@ -143,7 +143,7 @@ try {
   await title.fill("Coffee, eggs and a view");
   await title.press("Enter");
   await page.getByText("Saved", { exact: true }).first().waitFor();
-  await page.getByRole("button", { name: /Remove Grand Central Market/ }).click();
+  await rowTool(page, /Remove Grand Central Market/);
   await page.locator("ol li [data-place-name]", { hasText: "Grand Central Market" }).waitFor({ state: "detached" });
   await sleep(800);
   await page.reload();
@@ -160,19 +160,19 @@ try {
   await page.locator("ol li [data-place-name]", { hasText: "Secret sunset bench" }).waitFor();
   await page.reload();
   await page.locator("ol li [data-place-name]", { hasText: "Secret sunset bench" }).waitFor();
-  await page.getByRole("button", { name: /Remove Secret sunset bench/ }).click();
+  await rowTool(page, /Remove Secret sunset bench/);
   await page.locator("ol li [data-place-name]", { hasText: "Secret sunset bench" }).waitFor({ state: "detached" });
   step("owner drops a named custom spot by right-clicking the map");
 
   // Owner gives a place their own name, then clears it to get the real name back.
-  await page.getByRole("button", { name: "Rename Griffith Observatory" }).click();
+  await rowTool(page, "Rename Griffith Observatory");
   await page.getByLabel("New name for Griffith Observatory").fill("The Observatory");
   await page.getByLabel("New name for Griffith Observatory").press("Enter");
   await page.locator("ol li [data-place-name]", { hasText: "The Observatory" }).waitFor();
   await sleep(500);
   await page.reload();
   await page.locator("ol li [data-place-name]", { hasText: "The Observatory" }).waitFor();
-  await page.getByRole("button", { name: "Rename The Observatory" }).click();
+  await rowTool(page, "Rename The Observatory");
   await page.getByLabel("New name for Griffith Observatory").fill("");
   await page.getByLabel("New name for Griffith Observatory").press("Enter");
   await sleep(500);
@@ -258,4 +258,11 @@ try {
   process.exitCode = 1;
 } finally {
   await browser.close();
+}
+
+// Row tools only show while the row is hovered, like a real mouse user.
+async function rowTool(page, name) {
+  const b = page.getByRole("button", { name });
+  await b.locator("xpath=ancestor::li[1]").hover();
+  await b.click();
 }
