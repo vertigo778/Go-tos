@@ -10,7 +10,7 @@ import { swatch } from "@/components/list-card";
 import { CoverPhoto } from "@/components/preview-tile";
 import { PublishControls } from "@/components/publish-controls";
 import { CopyButton, FollowButton, SaveButton, VoteControl, CopyLinkButton } from "@/components/social-buttons";
-import { survivalRate, timeAgo } from "@/lib/format";
+import { timeAgo } from "@/lib/format";
 import { SITE_URL } from "@/lib/env";
 import { categoryLabel } from "@/lib/types";
 
@@ -41,7 +41,6 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
   if (d.city.slug !== citySlug) permanentRedirect(`/${d.city.slug}/${d.list.slug}`);
   const { list, owner, city, entries, comments, viewer: vs } = d;
   const stats = await getProfileStats(owner.id);
-  const survival = survivalRate(stats.surviving_count, stats.entry_count);
   const isOwner = viewer?.id === owner.id;
 
   const jsonLd = {
@@ -157,15 +156,6 @@ export default async function ListPage(props: PageProps<"/[city]/[list]">) {
 
   const footer = (
     <>
-      {survival != null && (
-        <div className="mt-6 mx-2 p-4 rounded-xl border border-line bg-paper">
-          <div className="font-display text-[22px] font-bold text-accent">{survival}% picks survive</div>
-          <p className="mt-1 text-sm leading-normal text-ink-2">
-            {owner.display_name.split(" ")[0]}&apos;s track record: of their picks across {stats.list_count}{" "}
-            {stats.list_count === 1 ? "list" : "lists"}, this share has held up under Keeper votes.
-          </p>
-        </div>
-      )}
       <Comments listId={list.id} listOwnerId={owner.id} comments={comments} viewer={viewer?.profile ?? null} />
     </>
   );
