@@ -106,7 +106,7 @@ export function PhotoGallery({
       role="dialog"
       aria-modal="true"
       aria-label={`Photos of ${placeName}`}
-      className="fixed inset-0 z-[100] bg-black/90 flex flex-col"
+      className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm flex flex-col"
       onClick={(ev) => ev.target === ev.currentTarget && onClose()}
     >
       <div className="flex items-center gap-3 px-4 sm:px-6 py-3 text-white">
