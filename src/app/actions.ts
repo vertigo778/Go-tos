@@ -6,10 +6,12 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { entryPhotoUrl, getCities, getCityById, getViewer } from "@/lib/data";
-import { cityForPoint, cityForPoints, cityFromName } from "@/lib/city-guess";
+import { cityForPoint, cityForPoints, cityFromName, distanceM } from "@/lib/city-guess";
 import { listSlug } from "@/lib/slug";
 import { placeDetails, placesEnabled, searchText, type PlaceDetails } from "@/lib/places";
 import { listNameFromFilename, parseTakeoutCsv } from "@/lib/takeout";
+import type { MapsList } from "@/lib/google-maps-list";
+import { fetchSharedList, SharedListError } from "@/lib/shared-maps-list";
 import { extractWebList, namesMatch } from "@/lib/web-list";
 import { fetchPublicPage, PageFetchError } from "@/lib/fetch-page";
 import { isCategory, type City } from "@/lib/types";
@@ -571,14 +573,18 @@ export async function signOut() {
 }
 
 // ---------------------------------------------------------------------------
-// Google Maps (Takeout CSV) import
+// Google Maps import (browser add-on, shared link or Takeout CSV)
 // ---------------------------------------------------------------------------
+const MAX_PLACES = 100;
+
 export type ImportResult = ActionResult & {
   listId?: string;
   listTitle?: string;
   listPath?: string;
   matched?: number;
   unmatched?: string[];
+  /** Places left out because a list holds MAX_PLACES. */
+  leftOut?: number;
   cityName?: string;
 };
 
@@ -608,13 +614,54 @@ async function matchRow(
   return hit?.id ?? null;
 }
 
+type ImportRow = {
+  title: string;
+  note: string;
+  lat: number | null;
+  lng: number | null;
+  address?: string;
+  /** Google's own id for the place, when the source has one. */
+  googlePlaceId?: string | null;
+};
+
+/** A place Google Maps already identified: no guessing by name, and free if we've stored it before. */
+async function placeByGoogleId(googlePlaceId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data: known } = await supabase.from("places").select("id").eq("google_place_id", googlePlaceId).maybeSingle();
+  if (known) return known.id as string;
+  if (!placesEnabled()) return null;
+  const d = await placeDetails(googlePlaceId);
+  const city = d.lat != null && d.lng != null ? cityForPoint({ lat: d.lat, lng: d.lng }, await getCities()) : null;
+  return upsertGooglePlace(d, city?.id ?? null);
+}
+
+/** How far a name match may be from the saved pin and still be the same place. */
+const SAME_PLACE_M = 1000;
+
+async function matchImportRow(row: ImportRow, city: City): Promise<string | null> {
+  if (!row.googlePlaceId) return matchRow(row, city);
+  const exact = await placeByGoogleId(row.googlePlaceId).catch(() => null);
+  if (exact || row.lat == null || row.lng == null) return exact;
+  // Google retires ids now and then. Search by name, but only accept a result at the saved pin.
+  const pin = { lat: row.lat, lng: row.lng };
+  if (!placesEnabled()) {
+    const supabase = await createClient();
+    const { data } = await supabase.rpc("search_places", { p_query: row.title, p_city: null, p_limit: 5 });
+    const near = ((data ?? []) as { id: string; name: string; lat: number | null; lng: number | null }[]).find(
+      (h) => h.lat != null && h.lng != null && namesMatch(row.title, h.name) && distanceM(pin, { lat: h.lat, lng: h.lng }) <= SAME_PLACE_M,
+    );
+    return near?.id ?? null;
+  }
+  const d = await searchText(row.address ? `${row.title}, ${row.address}` : row.title, { ...pin, radius_m: 500 });
+  if (!d || d.lat == null || d.lng == null || distanceM(pin, { lat: d.lat, lng: d.lng }) > SAME_PLACE_M) return null;
+  return upsertGooglePlace(d, cityForPoint({ lat: d.lat, lng: d.lng }, await getCities())?.id ?? null);
+}
+
 export async function importTakeout(_prev: ImportResult, form: FormData): Promise<ImportResult> {
-  const viewer = await requireViewer();
+  await requireViewer();
   const file = form.get("file");
-  const cityId = String(form.get("city_id") ?? "");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a CSV file from your Takeout export" };
   if (file.size > 1_000_000) return { error: "That file is over 1 MB. Saved lists are usually much smaller." };
-
   let rows;
   try {
     rows = parseTakeoutCsv(await file.text());
@@ -622,22 +669,66 @@ export async function importTakeout(_prev: ImportResult, form: FormData): Promis
     return { error: msg(e) };
   }
   if (rows.length === 0) return { error: "No places found in that file" };
-  rows = rows.slice(0, 100);
+  return importRows(listNameFromFilename(file.name), rows, form);
+}
 
-  const intoBuiltIn = form.get("target") === "favorites" || form.get("target") === "want_to_go";
-  let city = cityId === "auto" ? await guessCity(file.name, rows) : await getCityById(cityId);
+/** Reads a Google Maps list its owner shared by link, for the import page to show before importing. */
+export async function readSharedMapsList(url: string): Promise<{ list?: MapsList; error?: string }> {
+  await requireViewer();
+  try {
+    return { list: await fetchSharedList(String(url).slice(0, 2000)) };
+  } catch (e) {
+    return { error: e instanceof SharedListError ? e.message : "We couldn't reach Google Maps. Try again in a few minutes." };
+  }
+}
+
+const MapsPlaces = z
+  .array(
+    z.object({
+      name: z.string().trim().min(1).max(200),
+      note: z.string().max(280),
+      address: z.string().max(300),
+      lat: z.number().min(-90).max(90).nullable(),
+      lng: z.number().min(-180).max(180).nullable(),
+      googlePlaceId: z.string().regex(/^[\w-]{10,200}$/).nullable(),
+    }),
+  )
+  .min(1)
+  .max(500);
+
+/** One list read from Google Maps by the add-on or a shared link. */
+export async function importMapsList(form: FormData): Promise<ImportResult> {
+  await requireViewer();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(form.get("places") ?? ""));
+  } catch {
+    raw = null;
+  }
+  const places = MapsPlaces.safeParse(raw);
+  if (!places.success) return { error: "We couldn't read the places on that list." };
+  const name = String(form.get("name") || "").trim().slice(0, 120) || "Imported list";
+  return importRows(name, places.data.map(({ name: title, ...p }) => ({ title, ...p })), form);
+}
+
+/** Adds rows to a new list or a built-in one, whichever the form asks for. */
+async function importRows(name: string, allRows: ImportRow[], form: FormData): Promise<ImportResult> {
+  const viewer = await requireViewer();
+  const cityId = String(form.get("city_id") ?? "");
+  const target = form.get("target");
+  const builtIn = target === "favorites" || target === "want_to_go";
+  let city = cityId === "auto" ? await guessCity(name, allRows) : await getCityById(cityId);
   // Favorites and Want to Go span cities anyway; without a clear city, match places anywhere.
-  if (!city && intoBuiltIn) city = (await getCities()).find((c) => c.is_multi) ?? null;
+  if (!city && builtIn) city = (await getCities()).find((c) => c.is_multi) ?? null;
   if (!city) {
     return { error: cityId === "auto" ? "We couldn't tell which city this list is for. Pick one and try again." : "Pick a city" };
   }
 
   const supabase = await createClient();
-  const target = form.get("target");
   let list: { id: string; slug: string; title: string };
   let position = 0;
   const seen = new Set<string>();
-  if (target === "favorites" || target === "want_to_go") {
+  if (builtIn) {
     // Add to the member's built-in list, after what's already there.
     const { data } = await supabase.from("lists").select("id, slug, title").eq("owner_id", viewer.id).eq("kind", target).maybeSingle();
     if (!data) return { error: "Your built-in list is missing. Try again in a moment." };
@@ -647,8 +738,9 @@ export async function importTakeout(_prev: ImportResult, form: FormData): Promis
       seen.add(e.place_id as string);
       position = Math.max(position, e.position as number);
     }
+    if (seen.size >= MAX_PLACES) return { error: `Your ${list.title} list is full (${MAX_PLACES} places). Import this as a new list instead.` };
   } else {
-    const title = String(form.get("title") || "").trim() || listNameFromFilename(file.name);
+    const title = String(form.get("title") || "").trim() || name;
     const { data, error } = await supabase
       .from("lists")
       .insert({
@@ -665,25 +757,34 @@ export async function importTakeout(_prev: ImportResult, form: FormData): Promis
     if (error) return { error: error.message };
     list = data;
   }
-  const startCount = seen.size;
 
   const unmatched: string[] = [];
-  // Small batches keep us polite to the Places API.
-  for (let i = 0; i < rows.length; i += 5) {
-    const batch = rows.slice(i, i + 5);
-    const ids = await Promise.all(batch.map((r) => matchRow(r, city).catch(() => null)));
+  let added = 0;
+  let i = 0;
+  // Small batches keep us polite to the Places API. Stop once the list is full, so
+  // we never pay to look up places that won't fit.
+  while (i < allRows.length && seen.size < MAX_PLACES) {
+    const batch = allRows.slice(i, i + Math.min(5, MAX_PLACES - seen.size));
+    i += batch.length;
+    const ids = await Promise.all(batch.map((r) => matchImportRow(r, city).catch(() => null)));
     for (let j = 0; j < batch.length; j++) {
       const placeId = ids[j];
       if (!placeId || seen.has(placeId)) {
         if (!placeId) unmatched.push(batch[j].title);
         continue;
       }
+      const { error } = await supabase
+        .from("list_entries")
+        .insert({ list_id: list.id, place_id: placeId, position: position + 1, note: batch[j].note || null });
+      if (error) {
+        unmatched.push(batch[j].title);
+        continue;
+      }
       seen.add(placeId);
       position += 1;
-      await supabase.from("list_entries").insert({ list_id: list.id, place_id: placeId, position, note: batch[j].note || null });
+      added += 1;
     }
   }
-  const builtIn = target === "favorites" || target === "want_to_go";
   if (!builtIn && form.get("visibility") === "public") await markPublic(list.id);
   revalidatePath(`/u/${viewer.profile.username}`);
   revalidatePath("/me");
@@ -692,19 +793,20 @@ export async function importTakeout(_prev: ImportResult, form: FormData): Promis
     listId: list.id,
     listTitle: list.title,
     listPath: `/${city.is_multi || builtIn ? "many" : city.slug}/${list.slug}`,
-    matched: seen.size - startCount,
+    matched: added,
     unmatched,
+    leftOut: allRows.length - i,
     cityName: city.name,
   };
 }
 
 /**
- * Work out a Takeout list's city: a city named in the file name, else where
+ * Work out an imported list's city: a city named in its name, else where
  * its places are (pins in the URLs, or up to 3 Google lookups).
  */
-async function guessCity(fileName: string, rows: { title: string; lat: number | null; lng: number | null }[]): Promise<City | null> {
+async function guessCity(name: string, rows: { title: string; lat: number | null; lng: number | null }[]): Promise<City | null> {
   const cities = await getCities();
-  const named = cityFromName(fileName, cities);
+  const named = cityFromName(name, cities);
   if (named) return named;
   const points = rows.filter((r) => r.lat != null && r.lng != null).map((r) => ({ lat: r.lat!, lng: r.lng! }));
   if (points.length < 3 && placesEnabled()) {
@@ -734,7 +836,7 @@ export async function importFromUrl(_prev: ImportResult, form: FormData): Promis
   if (/(^|\.)google\.[a-z.]+$/.test(page.url.hostname) && page.url.pathname.startsWith("/maps")) {
     return {
       error:
-        "Shared Google Maps lists can't be read from a link (Google keeps them private to its app). Export it with Google Takeout and use Import from Google Maps instead.",
+        "That's a Google Maps link. Paste it on the Import from Google Maps page instead.",
     };
   }
   const found = extractWebList(page.html);

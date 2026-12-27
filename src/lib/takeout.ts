@@ -1,7 +1,7 @@
 /**
  * Parser for Google Takeout "Saved" place lists (one CSV per list, e.g.
  * "Want to go.csv"). Columns seen in the wild: Title, Note, URL, Tags, Comment.
- * Google offers no API for saved lists, so this is the v1 import path.
+ * The slow but official way to import; google-maps-list.ts reads Maps directly.
  */
 
 export type TakeoutRow = {

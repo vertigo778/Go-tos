@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Go-Tos: import from Google Maps",
+  "version": "1.0.0",
+  "description": "Brings your saved Google Maps lists into Go-Tos when you click Import. Uses the Google sign-in already in your browser.",
+  "minimum_chrome_version": "110",
+  "icons": { "128": "icon-128.png" },
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://go-tos.vercel.app/*"], "js": ["gotos.js"], "run_at": "document_start" },
+    { "matches": ["https://www.google.com/maps*"], "js": ["maps.js"], "run_at": "document_start" }
+  ]
+}

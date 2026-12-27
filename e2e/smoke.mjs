@@ -237,14 +237,15 @@ try {
   const gmaps = page.getByRole("main");
   const csv3 = path.join(OUT, "Favorite places.csv");
   fs.writeFileSync(csv3, 'Title,Note,URL,Tags,Comment\nGrand Central Market,,"https://www.google.com/maps/place/Grand+Central+Market/@34.0508,-118.2489,17z",,\n');
+  await gmaps.getByText("Files from Google Takeout").click();
   await gmaps.locator("input[type=file]").setInputFiles([csvPath, csv2, csv3]);
-  const files = page.getByRole("list", { name: "Files to import" });
+  const files = page.getByRole("list", { name: "Lists to import" });
   // Google's Favorites export defaults to the built-in Favorites list.
   if ((await files.getByLabel("Where Favorite places.csv goes").inputValue()) !== "favorites") throw new Error("Favorites not detected");
   if ((await files.getByLabel("Where Want to go.csv goes").inputValue()) !== "want_to_go") throw new Error("Want to go not detected");
   await files.getByLabel("Where Want to go.csv goes").selectOption("new");
-  await gmaps.getByRole("button", { name: "Import 3 files" }).click();
-  await page.getByText("Imported 3 of 3 files").waitFor();
+  await gmaps.getByRole("button", { name: "Import 3 lists" }).click();
+  await page.getByText("Imported 3 of 3 lists").waitFor();
   await files.getByText(/2 places in Want to go · Los Angeles · 1 not matched/).waitFor();
   await files.getByText(/0 places in Chicago eats · Chicago/).waitFor();
   await files.getByText(/1 place added to Favorites/).waitFor();
