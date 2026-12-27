@@ -8,7 +8,7 @@ v1 covers accounts (email magic link, optional Google), profiles with a
 SEO-friendly list pages (`/los-angeles/<list-slug>`, JSON-LD, sitemap), up/down
 votes on lists and entries (entries the community votes off collapse), comments,
 save, copy ("Make it yours"), a map view, the home feed, city pages, search, and
-Google Maps import from a Takeout CSV.
+Google Maps import (browser add-on, shared link or Takeout CSV).
 
 Stack: Next.js 16 (App Router, server actions) on Vercel, Supabase (Postgres +
 PostGIS, Auth, row-level security), Google Places API (New) and Maps JavaScript API.
@@ -65,3 +65,20 @@ Google map. Overture data (`source = 'overture'`) is the fallback with no limit.
 - `src/app/actions.ts` every mutation (server actions)
 - `src/lib/data.ts` reads; `src/lib/places.ts` Google Places; `src/lib/takeout.ts` CSV import
 - `src/app/[city]/[list]` list page; `src/app/[city]` city page; `src/app/u/[username]` profile
+
+## Google Maps import
+
+Google has no API for saved lists outside the EU, UK and Switzerland, so `/import/google-maps`
+reads the same undocumented responses the Maps website uses. **It can break whenever Google
+changes them.** There are two ways in, and Takeout CSVs remain as the fallback:
+
+- **Browser add-on** (`extension/`): opens Maps in the member's own signed-in browser and passes
+  the raw responses to the import page. Google passwords and cookies never reach Go-Tos.
+- **Shared link**: the server reads a list whose owner turned on link sharing.
+
+If it stops working, start with `src/lib/google-maps-list.ts`, which holds every assumption about
+Google's format. Fixing it there needs only a site deploy, not a new add-on release.
+
+To try the add-on, open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and
+pick `extension/`. It only runs on go-tos.vercel.app. `node e2e/maps-addon.mjs` tests it locally
+against a stand-in for Google Maps.

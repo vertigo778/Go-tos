@@ -22,7 +22,7 @@ export default async function ImportPage() {
         </Link>
         <Link href="/import/google-maps" className={card}>
           <span className="font-display text-[26px] font-semibold">From Google Maps</span>
-          <span className="text-ink-2">Upload your saved lists from Google Takeout, including Favorites and Want to go.</span>
+          <span className="text-ink-2">Bring over your saved lists, including Favorites and Want to go.</span>
         </Link>
       </div>
     </main>

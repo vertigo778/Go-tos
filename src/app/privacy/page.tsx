@@ -23,7 +23,7 @@ export default function PrivacyPage() {
           <strong>Account details.</strong> Your email address. If you sign in with Google, we also
           receive your name and profile photo from Google. We only request the basic
           &ldquo;email&rdquo; and &ldquo;profile&rdquo; scopes, and never get access to your Gmail,
-          Drive, contacts or saved Google Maps places.
+          Drive or contacts, and signing in never gives us your saved Google Maps places.
         </li>
         <li>
           <strong>What you post.</strong> Your username, bio, lists, the places and notes on them,
@@ -32,6 +32,13 @@ export default function PrivacyPage() {
         <li>
           <strong>Google Takeout imports.</strong> If you upload a saved-places CSV, we read it to
           build a draft list. We keep the places you import, not the file.
+        </li>
+        <li>
+          <strong>Google Maps imports.</strong> If you install our browser add-on and click import, it opens
+          Google Maps in your browser, reads your saved lists and shows them to you on the import page. Only
+          the lists you choose to import are sent to us. The add-on does nothing at other times, and never sees
+          or sends your Google password or cookies. If you paste a link to a shared list instead, we read that
+          list from Google.
         </li>
         <li>
           <strong>Technical data.</strong> Our hosting provider records standard request logs (such
